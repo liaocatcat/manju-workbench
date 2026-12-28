@@ -23,6 +23,29 @@ from app.db.conn import transaction
 from app.errors import NotFoundError, ValidationError
 
 CARD_TITLE_FALLBACK = "关键帧卡片"
+# Set when the owner deletes every card of a segment.  ensure_cards() must not
+# resurrect an empty primary card for such a segment; generation / explicit
+# create clears the marker and creates a new card when one is actually needed.
+CARDS_CLEARED_META = "keyframe_cards_cleared"
+
+
+def _set_cards_cleared(conn, segment_id: str | None, cleared: bool) -> None:
+    if not segment_id:
+        return
+    row = conn.execute("SELECT meta_json FROM segments WHERE id=?", (segment_id,)).fetchone()
+    if row is None:
+        return
+    meta = store._json(row["meta_json"], {})
+    if not isinstance(meta, dict):
+        meta = {}
+    current = bool(meta.get(CARDS_CLEARED_META))
+    if current == bool(cleared):
+        return
+    if cleared:
+        meta[CARDS_CLEARED_META] = True
+    else:
+        meta.pop(CARDS_CLEARED_META, None)
+    conn.execute("UPDATE segments SET meta_json=? WHERE id=?", (store._dump(meta), segment_id))
 
 
 # --------------------------------------------------------------------- payloads
@@ -149,9 +172,14 @@ def ensure_cards(conn, settings, pid: str) -> int:
     now = now_iso()
     selected_by_seg = {s["id"]: s["selected_keyframe_id"] for s in segs}
 
-    # 1) one primary card per segment (even if it has no image yet)
+    # 1) one primary card per segment (even if it has no image yet), unless the
+    # owner explicitly deleted every card of that segment.  A new card is then
+    # created only by explicit create / generation.
     for seg in segs:
         if seg["id"] in primary_by_seg:
+            continue
+        seg_meta = store._json(seg["meta_json"], {})
+        if isinstance(seg_meta, dict) and seg_meta.get(CARDS_CLEARED_META) is True:
             continue
         img = None
         if selected_by_seg.get(seg["id"]):
@@ -164,7 +192,7 @@ def ensure_cards(conn, settings, pid: str) -> int:
                 "ORDER BY k.created_at DESC LIMIT 1",
                 (pid, seg["id"], seg["id"]),
             ).fetchone()
-        meta = store._json(seg["meta_json"], {})
+        meta = seg_meta if isinstance(seg_meta, dict) else {}
         # When the segment already carries a keyframe_prompt, leave the card
         # prompt empty so the segment prompt remains the single source of truth
         # (clearing/editing it continues to work).  Cards with their own edited
@@ -223,6 +251,7 @@ def ensure_cards(conn, settings, pid: str) -> int:
                 card = card_by_id[cid]
                 conn.execute("UPDATE keyframes SET card_id=? WHERE id=?", (cid, img["id"]))
                 card_images.add(cid)
+                _set_cards_cleared(conn, links[0] if links else None, False)
             if card["segment_id"]:
                 conn.execute("DELETE FROM keyframe_links WHERE keyframe_id=?", (img["id"],))
                 conn.execute("INSERT OR IGNORE INTO keyframe_links(keyframe_id,segment_id,ord,role) VALUES (?,?,?,?)",
@@ -250,6 +279,7 @@ def ensure_cards(conn, settings, pid: str) -> int:
             card_by_id[cid] = conn.execute("SELECT * FROM keyframe_cards WHERE id=?", (cid,)).fetchone()
             primary_by_seg[chosen_seg] = cid
             card = card_by_id[cid]
+            _set_cards_cleared(conn, chosen_seg, False)
         if card["id"] in card_images:
             # Extra candidate image for the same segment: keep it as its own
             # card (material) so the image count remains honest.
@@ -265,6 +295,7 @@ def ensure_cards(conn, settings, pid: str) -> int:
             )
             card_by_id[cid] = conn.execute("SELECT * FROM keyframe_cards WHERE id=?", (cid,)).fetchone()
             card_id = cid
+            _set_cards_cleared(conn, chosen_seg, False)
         conn.execute("UPDATE keyframes SET card_id=? WHERE id=?", (card_id, img["id"]))
         card_images.add(card_id)
         conn.execute("DELETE FROM keyframe_links WHERE keyframe_id=?", (img["id"],))
@@ -286,6 +317,7 @@ def ensure_default_card(conn, settings, pid: str, segment_id: str) -> dict:
         (pid, segment_id),
     ).fetchone()
     if row is not None:
+        _set_cards_cleared(conn, segment_id, False)
         return dict(row)
     ensure_cards(conn, settings, pid)
     row = conn.execute(
@@ -293,6 +325,7 @@ def ensure_default_card(conn, settings, pid: str, segment_id: str) -> dict:
         (pid, segment_id),
     ).fetchone()
     if row is not None:
+        _set_cards_cleared(conn, segment_id, False)
         return dict(row)
     seg = conn.execute("SELECT * FROM segments WHERE id=? AND project_id=?", (segment_id, pid)).fetchone()
     if not seg:
@@ -305,6 +338,7 @@ def ensure_default_card(conn, settings, pid: str, segment_id: str) -> dict:
         (cid, pid, segment_id, str(seg["title"] or seg["code"] or CARD_TITLE_FALLBACK),
          "", store._dump([]), store._dump({}), int(seg["idx"] or 0), now, now),
     )
+    _set_cards_cleared(conn, segment_id, False)
     return dict(conn.execute("SELECT * FROM keyframe_cards WHERE id=?", (cid,)).fetchone())
 
 
@@ -371,6 +405,7 @@ def create_card(conn, settings, pid: str, body: dict) -> dict:
         "VALUES (?,?,?,?,?,?,?,?,?,?)",
         (cid, pid, seg_id, title, prompt, store._dump(refs), store._dump(params), int(idx), now, now),
     )
+    _set_cards_cleared(conn, seg_id, False)
     store._event(conn, pid, "keyframe_card.created", actor="owner",
                  payload={"card_id": cid, "segment_id": seg_id, "title": title})
     row = conn.execute("SELECT * FROM keyframe_cards WHERE id=?", (cid,)).fetchone()
@@ -427,6 +462,8 @@ def update_card(conn, settings, pid: str, cid: str, body: dict, *, actor: str = 
         conn.execute(f"UPDATE keyframe_cards SET {', '.join(fields)} WHERE id=?", (*vals, cid))
 
         if moved:
+            if new_seg_id:
+                _set_cards_cleared(conn, new_seg_id, False)
             if image is not None:
                 conn.execute("DELETE FROM keyframe_links WHERE keyframe_id=?", (image["id"],))
                 if new_seg_id:
@@ -488,6 +525,15 @@ def delete_card(conn, settings, pid: str, cid: str, *, actor: str = "owner") -> 
                 if seg["selected_clip_id"]:
                     store.mark_segment_stale(conn, seg["id"], ["video", "finish"], reason="keyframe deleted")
         conn.execute("DELETE FROM keyframe_cards WHERE id=?", (cid,))
+        if seg_id:
+            remaining = conn.execute(
+                "SELECT 1 FROM keyframe_cards WHERE project_id=? AND segment_id=? LIMIT 1",
+                (pid, seg_id),
+            ).fetchone()
+            if remaining is None:
+                # Remember that the last card was explicitly deleted; a later
+                # list/backfill must not silently recreate an empty card.
+                _set_cards_cleared(conn, seg_id, True)
         deletion.bump_project(conn, pid)
         store._event(conn, pid, "keyframe_card.deleted", actor=actor,
                      payload={"card_id": cid, "segment_id": seg_id,
