@@ -35,6 +35,22 @@ Manju Workbench 把「小说/剧本 → 分镜与提示词 → 资产定妆 → 
 
 ---
 
+## 界面预览（演示模式）
+
+以下截图使用公开版前端在**离线演示模式**（`web/dist` 静态托管、无后端）下生成，数据来自 `web/src/api/demoData.ts` 的 SFW 演示项目；四视图为原创中性占位图，界面中的「演示」/「E_DEMO」徽标表示当前未连接后端。真实使用时启动后端并配置 registry 即可获得完整数据。
+
+| 项目列表 | 项目总览 |
+|---|---|
+| ![项目列表](docs/screenshots/manju-home.png) | ![项目总览](docs/screenshots/manju-overview.png) |
+
+| Combo Studio（计划/校验/影响预览） | 新建项目向导 |
+|---|---|
+| ![Combo Studio](docs/screenshots/manju-combo.png) | ![新建项目向导](docs/screenshots/manju-new-project.png) |
+
+> 截图未包含真实用户项目、私有配方、真实模型名、私有截图或第三方四视图素材；详见 [docs/screenshots/README.md](docs/screenshots/README.md)。
+
+---
+
 ## 架构速览
 
 ```text
