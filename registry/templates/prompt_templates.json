@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-27T00:00:00+08:00",
+  "templates": [
+    {
+      "schema_version": 1,
+      "id": "PT-H3-REF2VA-BASE",
+      "name": "H3 Ref2VA 基础提示词",
+      "kind": "prompt",
+      "status": "active",
+      "category": "基础",
+      "dialect": "zh",
+      "format": "ref2va",
+      "description": "公开示例模板占位；实际提示词由平台编译器或用户编辑生成。",
+      "provenance": {
+        "source": "public-starter",
+        "license": "example config; see LICENSE"
+      }
+    },
+    {
+      "schema_version": 1,
+      "id": "PT-H3-I2VA-BASE",
+      "name": "H3 I2VA 基础提示词",
+      "kind": "prompt",
+      "status": "active",
+      "category": "基础",
+      "dialect": "zh",
+      "format": "i2va",
+      "description": "公开示例模板占位；实际提示词由平台编译器或用户编辑生成。",
+      "provenance": {
+        "source": "public-starter",
+        "license": "example config; see LICENSE"
+      }
+    },
+    {
+      "schema_version": 1,
+      "id": "PT-H3-FL2VA-BASE",
+      "name": "H3 FL2VA 基础提示词",
+      "kind": "prompt",
+      "status": "active",
+      "category": "基础",
+      "dialect": "zh",
+      "format": "fl2va",
+      "description": "公开示例模板占位；实际提示词由平台编译器或用户编辑生成。",
+      "provenance": {
+        "source": "public-starter",
+        "license": "example config; see LICENSE"
+      }
+    },
+    {
+      "schema_version": 1,
+      "id": "PT-H3-ACTION-BASE",
+      "name": "H3 动作/高动态基础提示词",
+      "kind": "prompt",
+      "status": "active",
+      "category": "基础",
+      "dialect": "en",
+      "format": "ref2va",
+      "description": "公开示例模板占位；实际提示词由平台编译器或用户编辑生成。",
+      "provenance": {
+        "source": "public-starter",
+        "license": "example config; see LICENSE"
+      }
+    },
+    {
+      "schema_version": 1,
+      "id": "PT-H3IMAGE-5SECTION",
+      "name": "H3 Image 五段式定妆提示词",
+      "kind": "prompt",
+      "status": "active",
+      "category": "基础",
+      "dialect": "en",
+      "format": "image",
+      "description": "公开示例模板占位；实际提示词由平台编译器或用户编辑生成。",
+      "provenance": {
+        "source": "public-starter",
+        "license": "example config; see LICENSE"
+      }
+    }
+  ]
+}

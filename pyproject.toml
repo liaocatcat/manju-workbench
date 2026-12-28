@@ -1,0 +1,32 @@
+[project]
+name = "manju-workbench"
+version = "0.1.0"
+description = "Manju Workbench — local AI comic-drama production workbench (FastAPI + DSH plugin)"
+requires-python = ">=3.10"
+license = "LicenseRef-MITNC-1.0"
+license-files = ["LICENSE"]
+dependencies = [
+  "fastapi>=0.115,<1",
+  "uvicorn>=0.30,<1",
+  "pydantic>=2.7,<3",
+  "httpx>=0.27,<1",
+  "Pillow>=10,<12",
+  "openpyxl>=3.1,<4",
+  "jinja2>=3.1,<4",
+  "python-multipart>=0.0.9,<1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<9"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = [
+  "real_gpu: tests that call the real ComfyUI / GPU (run explicitly)",
+  "slow: slow tests",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"

@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "styles": [
+    {
+      "id": "d25_e",
+      "name": "2.5D E · 原图复刻",
+      "prompt_family": "moss",
+      "prompt_language": "en",
+      "image_preferred": [
+        "R-IMG-25DE"
+      ],
+      "video_preferred": [
+        "R-VID-NORMAL-TURBO8",
+        "R-VID-NORMAL-PIKA",
+        "R-VID-REF2VA"
+      ],
+      "sizes": {
+        "fourview": [
+          2048,
+          1152
+        ],
+        "keyframe": [
+          2048,
+          1152
+        ]
+      },
+      "fourview_assets": [],
+      "fourview_status": "missing",
+      "status": "active",
+      "content_rating": "sfw",
+      "image_alternatives": [],
+      "video_alternatives": [
+        "R-VID-FL2VA"
+      ],
+      "fourview_notes": "公开仓库不附带四视图素材；前端演示模式使用中性占位图。"
+    }
+  ]
+}

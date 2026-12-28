@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#0e1014" />
+    <meta name="description" content="漫剧工坊 · 本地 AI 漫剧生产工作台（项目 / 画风 / 组合 / 关键帧 / 视频 / 成片）" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>漫剧工坊 · Manju Workbench</title>
+    <script>
+      // 首屏前应用主题，避免亮/暗闪烁（与 src/lib/theme.ts 保持一致）
+      ;(function () {
+        try {
+          var pref = localStorage.getItem('manju.theme') || 'auto'
+          var dark =
+            pref === 'dark' ||
+            (pref === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+          document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+        } catch (e) {
+          document.documentElement.dataset.theme = 'dark'
+        }
+      })()
+    </script>
+  </head>
+  <body>
+    <div id="root">
+      <div class="boot-splash" aria-hidden="true">
+        <div class="boot-splash__mark">漫</div>
+        <div class="boot-splash__text">漫剧工坊加载中…</div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

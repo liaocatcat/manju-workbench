@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="漫剧工坊 Manju Workbench">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3730a3"/>
+      <stop offset="1" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="24" y1="22" x2="104" y2="106" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fde68a"/>
+      <stop offset="1" stop-color="#fb7185"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="26" fill="url(#bg)"/>
+  <g transform="rotate(-7 64 64)">
+    <rect x="26" y="27" width="76" height="17" rx="5" fill="url(#accent)"/>
+    <path d="M39 27 L48 44 M59 27 L68 44 M79 27 L88 44" stroke="#312e81" stroke-width="4" stroke-linecap="round" opacity="0.5"/>
+    <rect x="26" y="48" width="76" height="53" rx="9" fill="#0b1220" stroke="url(#accent)" stroke-width="4"/>
+    <path d="M55 59 L83 74.5 L55 90 Z" fill="url(#accent)"/>
+  </g>
+</svg>

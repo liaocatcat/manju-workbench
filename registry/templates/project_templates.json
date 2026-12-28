@@ -1,0 +1,134 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-27T00:00:00+08:00",
+  "templates": [
+    {
+      "schema_version": 1,
+      "id": "T-PROJ-REAL-A-DRAMA",
+      "name": "真人A · 对话短剧（示例）",
+      "kind": "project",
+      "status": "active",
+      "mvp": true,
+      "description": "真人 A 清冷单特写 + H3 Image 定妆 + H3 Ref2VA 视频；9:16 / 8s；示例模板。",
+      "definition": {
+        "profile": "red",
+        "content_rating": "sfw",
+        "style": "real_a",
+        "motion": "dialogue",
+        "aspect": "9:16",
+        "fps": 24,
+        "segment_seconds": 8.0,
+        "mode": "ref2va",
+        "playback_rate": 1.0,
+        "image_recipe": "R-IMG-H3-REAL",
+        "video_recipe": "R-VID-NORMAL-TURBO8",
+        "keyframe_recipe": "R-KF-COMPOSE-H3",
+        "finish_recipe": "FT-STD-HARDSUB",
+        "prompt_template": "PT-H3-REF2VA-BASE",
+        "toolchain": "comfy",
+        "keyframe_policy": "keyframe_compose",
+        "quality_profile": "production"
+      },
+      "provenance": {
+        "source": "public-starter",
+        "license": "example config; see LICENSE"
+      }
+    },
+    {
+      "schema_version": 1,
+      "id": "T-PROJ-25DC-SUSPENSE",
+      "name": "2.5D C · 悬疑短剧（示例）",
+      "kind": "project",
+      "status": "active",
+      "mvp": true,
+      "description": "2.5D C 暗黑蔷薇 + Qwen 定妆/关键帧 + Pika 视频；9:16 / 8s；示例模板。",
+      "definition": {
+        "profile": "red",
+        "content_rating": "sfw",
+        "style": "d25_c",
+        "motion": "dialogue",
+        "aspect": "9:16",
+        "fps": 24,
+        "segment_seconds": 8.0,
+        "mode": "ref2va",
+        "playback_rate": 1.0,
+        "image_recipe": "R-IMG-25D-V1",
+        "video_recipe": "R-VID-NORMAL-PIKA",
+        "keyframe_recipe": "R-KF-COMPOSE-QWEN",
+        "finish_recipe": "FT-CARDS-HARDSUB",
+        "prompt_template": "PT-H3-REF2VA-BASE",
+        "toolchain": "comfy",
+        "keyframe_policy": "keyframe_compose",
+        "quality_profile": "production"
+      },
+      "provenance": {
+        "source": "public-starter",
+        "license": "example config; see LICENSE"
+      }
+    },
+    {
+      "schema_version": 1,
+      "id": "T-PROJ-ACTION-H3",
+      "name": "动作 · H3 高动态（示例）",
+      "kind": "project",
+      "status": "active",
+      "mvp": true,
+      "description": "动作/高动态英文提示词 + H3 Ref2VA 20 步；16:9 / 8s；示例模板。",
+      "definition": {
+        "profile": "red",
+        "content_rating": "sfw",
+        "style": "real_a",
+        "motion": "action",
+        "aspect": "16:9",
+        "fps": 24,
+        "segment_seconds": 8.0,
+        "mode": "ref2va",
+        "playback_rate": 1.0,
+        "image_recipe": "R-IMG-H3-REAL",
+        "video_recipe": "R-VID-REF2VA",
+        "keyframe_recipe": "R-KF-COMPOSE-H3",
+        "finish_recipe": "FT-STD-HARDSUB",
+        "prompt_template": "PT-H3-ACTION-BASE",
+        "toolchain": "comfy",
+        "keyframe_policy": "keyframe_compose",
+        "quality_profile": "production"
+      },
+      "provenance": {
+        "source": "public-starter",
+        "license": "example config; see LICENSE"
+      }
+    },
+    {
+      "schema_version": 1,
+      "id": "T-PROJ-25DE-STYLE",
+      "name": "2.5D E · 原图复刻（示例）",
+      "kind": "project",
+      "status": "active",
+      "mvp": true,
+      "description": "2.5D E + MOSS 定妆 + Qwen 关键帧 + H3 视频；16:9 / 8s；示例模板。",
+      "definition": {
+        "profile": "red",
+        "content_rating": "sfw",
+        "style": "d25_e",
+        "motion": "dialogue",
+        "aspect": "16:9",
+        "fps": 24,
+        "segment_seconds": 8.0,
+        "mode": "ref2va",
+        "playback_rate": 1.0,
+        "image_recipe": "R-IMG-25DE",
+        "video_recipe": "R-VID-REF2VA",
+        "keyframe_recipe": "R-KF-COMPOSE-QWEN",
+        "finish_recipe": "FT-STD-HARDSUB",
+        "prompt_template": "PT-H3-REF2VA-BASE",
+        "toolchain": "comfy",
+        "keyframe_policy": "keyframe_compose",
+        "quality_profile": "production"
+      },
+      "provenance": {
+        "source": "public-starter",
+        "license": "example config; see LICENSE"
+      }
+    }
+  ]
+}

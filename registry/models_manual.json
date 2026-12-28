@@ -1,0 +1,204 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-27T00:00:00+08:00",
+  "note": "Starter example model registry. Filenames are placeholders; model weights are not included. Edit ids/files here and in recipes to match your local ComfyUI models.",
+  "models": [
+    {
+      "id": "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+      "file": "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+      "kind": "diffusion_model",
+      "family": "h3",
+      "tasks": [
+        "video"
+      ],
+      "accelerator_kind": "none",
+      "status": "active",
+      "available": true,
+      "size_gb": 19.53,
+      "license": "example config only; model weights are NOT bundled",
+      "notes": "Starter example filename — edit registry/models_manual.json to match your local ComfyUI model file."
+    },
+    {
+      "id": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+      "file": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+      "kind": "diffusion_model",
+      "family": "h3",
+      "tasks": [
+        "video"
+      ],
+      "accelerator_kind": "none",
+      "status": "active",
+      "available": true,
+      "size_gb": 19.53,
+      "license": "example config only; model weights are NOT bundled",
+      "notes": "Starter example filename — edit registry/models_manual.json to match your local ComfyUI model file."
+    },
+    {
+      "id": "minimax_h3_image_pruned_w4a8.safetensors",
+      "file": "minimax_h3_image_pruned_w4a8.safetensors",
+      "kind": "diffusion_model",
+      "family": "h3_image",
+      "tasks": [
+        "image"
+      ],
+      "accelerator_kind": "none",
+      "status": "active",
+      "available": true,
+      "size_gb": 11.69,
+      "license": "example config only; model weights are NOT bundled",
+      "notes": "Starter example filename — edit registry/models_manual.json to match your local ComfyUI model file."
+    },
+    {
+      "id": "qwen_image_2.1_base_int8.safetensors",
+      "file": "qwen_image_2.1_base_int8.safetensors",
+      "kind": "diffusion_model",
+      "family": "qwen",
+      "tasks": [
+        "image"
+      ],
+      "accelerator_kind": "none",
+      "status": "active",
+      "available": true,
+      "size_gb": 6.76,
+      "license": "example config only; model weights are NOT bundled",
+      "notes": "Starter example filename — edit registry/models_manual.json to match your local ComfyUI model file."
+    },
+    {
+      "id": "moss_image_sft_int8_convrot.safetensors",
+      "file": "moss_image_sft_int8_convrot.safetensors",
+      "kind": "diffusion_model",
+      "family": "moss",
+      "tasks": [
+        "image"
+      ],
+      "accelerator_kind": "none",
+      "status": "active",
+      "available": true,
+      "size_gb": 5.04,
+      "license": "example config only; model weights are NOT bundled",
+      "notes": "Starter example filename — edit registry/models_manual.json to match your local ComfyUI model file."
+    },
+    {
+      "id": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+      "file": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+      "kind": "clip",
+      "family": "h3",
+      "status": "active",
+      "available": true,
+      "license": "example config only; model weights are NOT bundled",
+      "notes": "Starter example filename — edit registry/models_manual.json to match your local ComfyUI model file."
+    },
+    {
+      "id": "qwen3vl_8b_int8_convrot.safetensors",
+      "file": "qwen3vl_8b_int8_convrot.safetensors",
+      "kind": "clip",
+      "family": "qwen",
+      "status": "active",
+      "available": true,
+      "license": "example config only; model weights are NOT bundled",
+      "notes": "Starter example filename — edit registry/models_manual.json to match your local ComfyUI model file."
+    },
+    {
+      "id": "qwen3.5_9b_int8_convrot.safetensors",
+      "file": "qwen3.5_9b_int8_convrot.safetensors",
+      "kind": "clip",
+      "family": "moss",
+      "status": "active",
+      "available": true,
+      "license": "example config only; model weights are NOT bundled",
+      "notes": "Starter example filename — edit registry/models_manual.json to match your local ComfyUI model file."
+    },
+    {
+      "id": "minimax_h3_video_vae_fp16.safetensors",
+      "file": "minimax_h3_video_vae_fp16.safetensors",
+      "kind": "vae",
+      "family": "h3",
+      "status": "active",
+      "available": true,
+      "license": "example config only; model weights are NOT bundled",
+      "notes": "Starter example filename — edit registry/models_manual.json to match your local ComfyUI model file."
+    },
+    {
+      "id": "minimax_h3_audio_vae_fp32.safetensors",
+      "file": "minimax_h3_audio_vae_fp32.safetensors",
+      "kind": "vae",
+      "family": "h3",
+      "status": "active",
+      "available": true,
+      "license": "example config only; model weights are NOT bundled",
+      "notes": "Starter example filename — edit registry/models_manual.json to match your local ComfyUI model file."
+    },
+    {
+      "id": "minimax_h3_image_vae_fp16.safetensors",
+      "file": "minimax_h3_image_vae_fp16.safetensors",
+      "kind": "vae",
+      "family": "h3",
+      "status": "active",
+      "available": true,
+      "license": "example config only; model weights are NOT bundled",
+      "notes": "Starter example filename — edit registry/models_manual.json to match your local ComfyUI model file."
+    },
+    {
+      "id": "qwen_image_2.1_vae_bf16.safetensors",
+      "file": "qwen_image_2.1_vae_bf16.safetensors",
+      "kind": "vae",
+      "family": "qwen",
+      "status": "active",
+      "available": true,
+      "license": "example config only; model weights are NOT bundled",
+      "notes": "Starter example filename — edit registry/models_manual.json to match your local ComfyUI model file."
+    },
+    {
+      "id": "flux2-vae_small.safetensors",
+      "file": "flux2-vae_small.safetensors",
+      "kind": "vae",
+      "family": "moss",
+      "status": "active",
+      "available": true,
+      "license": "example config only; model weights are NOT bundled",
+      "notes": "Starter example filename — edit registry/models_manual.json to match your local ComfyUI model file."
+    },
+    {
+      "id": "minimax_h3_image_style_lora.safetensors",
+      "file": "minimax_h3_image_style_lora.safetensors",
+      "kind": "lora",
+      "family": "h3_image",
+      "group": "style",
+      "status": "reference",
+      "available": true,
+      "license": "example config only; model weights are NOT bundled",
+      "notes": "Starter example filename — edit registry/models_manual.json to match your local ComfyUI model file.",
+      "architecture": "h3_image",
+      "recommended_strength": 0.85,
+      "requires_base_family": "h3_image"
+    },
+    {
+      "id": "pika_h3_flex_ref2va_v1_bf16.safetensors",
+      "file": "pika_h3_flex_ref2va_v1_bf16.safetensors",
+      "kind": "lora",
+      "family": "h3",
+      "group": "accel",
+      "status": "active",
+      "available": true,
+      "license": "example config only; model weights are NOT bundled",
+      "notes": "Starter example filename — edit registry/models_manual.json to match your local ComfyUI model file.",
+      "architecture": "h3_video",
+      "declared_min_steps": 6,
+      "requires_base_family": "h3"
+    },
+    {
+      "id": "minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors",
+      "file": "minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors",
+      "kind": "lora",
+      "family": "h3",
+      "group": "accel",
+      "status": "active",
+      "available": true,
+      "license": "example config only; model weights are NOT bundled",
+      "notes": "Starter example filename — edit registry/models_manual.json to match your local ComfyUI model file.",
+      "architecture": "h3_video",
+      "declared_min_steps": 8,
+      "requires_base_family": "h3"
+    }
+  ]
+}

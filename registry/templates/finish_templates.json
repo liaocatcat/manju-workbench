@@ -1,0 +1,642 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-27T00:00:00+08:00",
+  "templates": [
+    {
+      "schema_version": 1,
+      "id": "FT-STD-HARDSUB",
+      "name": "成片标准档 · 硬字幕（1x + 1.25x）",
+      "kind": "finish",
+      "status": "active",
+      "mvp": true,
+      "mvp_wave": "M5",
+      "description": "段表→实测 starts→SRT+重同步→1.0× 硬字幕→1.25×→验收；32k 重编码/解码 0 行；三重断言；无卡片无配乐。",
+      "definition": {
+        "finish_recipe": "FT-STD-HARDSUB",
+        "pipeline": {
+          "order": [
+            "segment_table",
+            "starts_probe",
+            "srt_build",
+            "resync_required",
+            "triple_assert",
+            "concat_reencode_32k",
+            "music_optional",
+            "playback_1_25x",
+            "deliver_4_tiers",
+            "accept"
+          ],
+          "audio": {
+            "sample_rate": 32000,
+            "channels": 2,
+            "codec": "aac",
+            "concat": "-c:v copy -c:a aac -ar 32000 -ac 2",
+            "no_audio_copy": true,
+            "missing_audio_pad": "32000Hz 静音",
+            "decode_check": "ffmpeg -v error -i out.mp4 -vn -f null -（0 行）"
+          },
+          "subtitle": {
+            "canonical_tag": "[中文]",
+            "legacy_alias": "[Chinese]",
+            "srt_blank_line": true,
+            "join": "\\n.join（每条 \\n 结尾，块间空行）；禁 ''.join",
+            "resync": "required（silencedetect -30dB/0.30s → 段内按字数 → 吸附 0.85s；不改字；ASR≤0.1s）",
+            "starts": "int 键、覆盖全部 segment；固定偏移才用 --shift",
+            "max_cue_chars": 26,
+            "assertions": [
+              "烧前：read_srt() 条数 == 台词切分条数",
+              "烧后：auto_finish_result.json 的 subtitle_cues/subtitle_verbatim 真实计算 == 条数/True",
+              "终检：4 份 SRT（1x、1.25x、package 副本）逐字/-->条数/read_srt 条数"
+            ]
+          },
+          "music": {
+            "bed_gain_db": 0.0,
+            "duck_db": -6,
+            "alimiter": "limit=-1.5dB:level=false",
+            "volumedetect": "挂链尾",
+            "dialogue_tolerance_db": 0.5,
+            "gap_target_db": [
+              8,
+              20
+            ],
+            "asr_verify_no_vocals": true,
+            "positive_gain_limit_db": 3,
+            "music_sr": 32000
+          },
+          "playback": {
+            "rate": 1.25,
+            "video_filter": "setpts=PTS/1.25",
+            "audio_filter": "atempo=1.25",
+            "order": "先 1:1 烧卡+硬字幕，再整条 1.25×；顺序不可反",
+            "explicit_out": true
+          },
+          "delivery": {
+            "ai_disclosure": true,
+            "delivery_json": true,
+            "four_tiers": [
+              "<名>_成片_1x.mp4",
+              "<名>_成片_1.25x.mp4",
+              "<名>_成片_1x_配乐.mp4",
+              "<名>_成片_1.25x_配乐.mp4"
+            ],
+            "video_md5_match": "1x 配乐视频流 MD5 == 1x",
+            "sr_consistent": true,
+            "no_overwrite": true
+          },
+          "segment_table": {
+            "segment_int_1_to_n": true,
+            "clips_count_eq_segments": true,
+            "every_segment_has_audio": true,
+            "duration_sec": [
+              4,
+              15
+            ],
+            "action_by_family": true
+          },
+          "probes": {
+            "real_starts": "_real_starts.json（int 键，覆盖全 segment）",
+            "drift": "计划 vs 实测差（24fps 取整；16 段可累计 4.3s）→ 漂移重定时；固定偏移才 --shift"
+          }
+        },
+        "tiers": [
+          "1x 硬字幕",
+          "1.25x 硬字幕"
+        ],
+        "outputs": [
+          "<名>_成片_1x.mp4",
+          "<名>_成片_1.25x.mp4"
+        ],
+        "cards": false,
+        "music": false
+      },
+      "constraints": {
+        "order_locked": true,
+        "audio_32k": true,
+        "bed_gain_db": 0.0,
+        "duck_db": -6,
+        "alimiter": "limit=-1.5dB:level=false",
+        "triple_assert": true,
+        "resync_required": true,
+        "four_tiers_explicit": true,
+        "ai_disclosure": true,
+        "cards": false,
+        "music": false,
+        "tiers_count": 2,
+        "no_cards_note": "首帧不烧卡；不生成 overlay_plan",
+        "mvp_default": true
+      },
+      "estimated_seconds": 60,
+      "provenance": {
+        "source": "public-starter",
+        "license": "example config; see LICENSE"
+      },
+      "license": "内置模板（ffmpeg/字幕工具按本机许可）",
+      "ui": {
+        "label": "标准成片 · 硬字幕",
+        "group": "finish",
+        "badge": "MVP",
+        "summary": "段表→实测 starts→SRT+重同步→1.0× 硬字幕→1.25×→验收；32k 重编码/解码 0 行；三重断言；无卡片无配乐。",
+        "warnings": [
+          "concat 禁 -c:a copy",
+          "重同步必须",
+          "三重断言缺一不可"
+        ]
+      },
+      "tags": [
+        "mvp",
+        "finish",
+        "hardsub",
+        "1.25x"
+      ],
+      "notes": "",
+      "generated_at": "2026-12-22T13:30:00+08:00"
+    },
+    {
+      "schema_version": 1,
+      "id": "FT-CARDS-HARDSUB",
+      "name": "成片卡片档 · 卡片叠加 + 硬字幕（MVP 基础）",
+      "kind": "finish",
+      "status": "active",
+      "mvp": true,
+      "mvp_wave": "M5",
+      "description": "在 FT-STD-HARDSUB 基础上叠透明卡片：overlay_plan 对齐 starts、缩放同步、裁 pad、首帧未烧卡才叠、一次编码；无配乐。",
+      "definition": {
+        "finish_recipe": "FT-CARDS-HARDSUB",
+        "pipeline": {
+          "order": [
+            "segment_table",
+            "starts_probe",
+            "srt_build",
+            "resync_required",
+            "triple_assert",
+            "concat_reencode_32k",
+            "music_optional",
+            "playback_1_25x",
+            "deliver_4_tiers",
+            "accept"
+          ],
+          "audio": {
+            "sample_rate": 32000,
+            "channels": 2,
+            "codec": "aac",
+            "concat": "-c:v copy -c:a aac -ar 32000 -ac 2",
+            "no_audio_copy": true,
+            "missing_audio_pad": "32000Hz 静音",
+            "decode_check": "ffmpeg -v error -i out.mp4 -vn -f null -（0 行）"
+          },
+          "subtitle": {
+            "canonical_tag": "[中文]",
+            "legacy_alias": "[Chinese]",
+            "srt_blank_line": true,
+            "join": "\\n.join（每条 \\n 结尾，块间空行）；禁 ''.join",
+            "resync": "required（silencedetect -30dB/0.30s → 段内按字数 → 吸附 0.85s；不改字；ASR≤0.1s）",
+            "starts": "int 键、覆盖全部 segment；固定偏移才用 --shift",
+            "max_cue_chars": 26,
+            "assertions": [
+              "烧前：read_srt() 条数 == 台词切分条数",
+              "烧后：auto_finish_result.json 的 subtitle_cues/subtitle_verbatim 真实计算 == 条数/True",
+              "终检：4 份 SRT（1x、1.25x、package 副本）逐字/-->条数/read_srt 条数"
+            ]
+          },
+          "music": {
+            "bed_gain_db": 0.0,
+            "duck_db": -6,
+            "alimiter": "limit=-1.5dB:level=false",
+            "volumedetect": "挂链尾",
+            "dialogue_tolerance_db": 0.5,
+            "gap_target_db": [
+              8,
+              20
+            ],
+            "asr_verify_no_vocals": true,
+            "positive_gain_limit_db": 3,
+            "music_sr": 32000
+          },
+          "playback": {
+            "rate": 1.25,
+            "video_filter": "setpts=PTS/1.25",
+            "audio_filter": "atempo=1.25",
+            "order": "先 1:1 烧卡+硬字幕，再整条 1.25×；顺序不可反",
+            "explicit_out": true
+          },
+          "delivery": {
+            "ai_disclosure": true,
+            "delivery_json": true,
+            "four_tiers": [
+              "<名>_成片_1x.mp4",
+              "<名>_成片_1.25x.mp4",
+              "<名>_成片_1x_配乐.mp4",
+              "<名>_成片_1.25x_配乐.mp4"
+            ],
+            "video_md5_match": "1x 配乐视频流 MD5 == 1x",
+            "sr_consistent": true,
+            "no_overwrite": true
+          },
+          "segment_table": {
+            "segment_int_1_to_n": true,
+            "clips_count_eq_segments": true,
+            "every_segment_has_audio": true,
+            "duration_sec": [
+              4,
+              15
+            ],
+            "action_by_family": true
+          },
+          "probes": {
+            "real_starts": "_real_starts.json（int 键，覆盖全 segment）",
+            "drift": "计划 vs 实测差（24fps 取整；16 段可累计 4.3s）→ 漂移重定时；固定偏移才 --shift"
+          }
+        },
+        "tiers": [
+          "1x 卡片+硬字幕",
+          "1.25x 卡片+硬字幕"
+        ],
+        "outputs": [
+          "<名>_成片_1x.mp4",
+          "<名>_成片_1.25x.mp4"
+        ],
+        "cards": {
+          "overlay_plan": "overlay/overlay_plan.json（seg 必须在 starts；fade 为段内相对秒 + t0 换算）",
+          "card_png": "overlay/cards/*.png（透明 PNG；448×176 姓名 60px/身份 40px≤4字；场景条 120 高）",
+          "crop_pad": "卡片 PNG 先裁 pad=96 留白（留 20px 阴影；overlay 坐标 = anchor-20）",
+          "scale": "canvas→成片缩放同时作用于卡片与 anchor",
+          "first_frame_rule": "首帧未烧卡才叠；--cards auto 用 md5 比对首帧防双卡重影",
+          "one_encode": true,
+          "extract_all_card_times": true,
+          "preview_not_in_final": "_preview_cards.png 仅预览不进成片",
+          "no_panel_in_prompt": "H3 提示词禁 【面板】；卡片只后期叠加"
+        },
+        "music": false
+      },
+      "constraints": {
+        "order_locked": true,
+        "audio_32k": true,
+        "bed_gain_db": 0.0,
+        "duck_db": -6,
+        "alimiter": "limit=-1.5dB:level=false",
+        "triple_assert": true,
+        "resync_required": true,
+        "four_tiers_explicit": true,
+        "ai_disclosure": true,
+        "cards": true,
+        "music": false,
+        "tiers_count": 2,
+        "no_panel_in_prompt": true,
+        "one_encode": true,
+        "card_times_extracted": true,
+        "preview_cards_not_in_final": true
+      },
+      "estimated_seconds": 90,
+      "provenance": {
+        "source": "public-starter",
+        "license": "example config; see LICENSE"
+      },
+      "license": "内置模板（ffmpeg/字幕工具按本机许可）",
+      "ui": {
+        "label": "卡片成片 · 硬字幕",
+        "group": "finish",
+        "badge": "MVP",
+        "summary": "在 FT-STD-HARDSUB 基础上叠透明卡片：overlay_plan 对齐 starts、缩放同步、裁 pad、首帧未烧卡才叠、一次编码；无配乐。",
+        "warnings": [
+          "首帧不烧卡",
+          "overlay_plan seg 必须在 starts",
+          "卡片与 anchor 同步缩放",
+          "无 【面板】"
+        ]
+      },
+      "tags": [
+        "mvp",
+        "finish",
+        "cards",
+        "hardsub"
+      ],
+      "notes": "",
+      "generated_at": "2026-12-22T13:30:00+08:00"
+    },
+    {
+      "schema_version": 1,
+      "id": "FT-MUSIC-1.25X",
+      "name": "成片配乐四档 · 配乐 + 1.25× + 四交付档",
+      "kind": "finish",
+      "status": "reference",
+      "mvp": false,
+      "mvp_wave": "M5",
+      "description": "1x/1.25x × 无配乐/配乐 四档；bed_gain_db=0、duck -6、alimiter -1.5dB level=false、32k；1x→mix→1x配乐→1.25x配乐；显式 --out；视频流 MD5 校验。",
+      "definition": {
+        "finish_recipe": "FT-MUSIC-1.25X",
+        "pipeline": {
+          "order": [
+            "segment_table",
+            "starts_probe",
+            "srt_build",
+            "resync_required",
+            "triple_assert",
+            "concat_reencode_32k",
+            "music_optional",
+            "playback_1_25x",
+            "deliver_4_tiers",
+            "accept"
+          ],
+          "audio": {
+            "sample_rate": 32000,
+            "channels": 2,
+            "codec": "aac",
+            "concat": "-c:v copy -c:a aac -ar 32000 -ac 2",
+            "no_audio_copy": true,
+            "missing_audio_pad": "32000Hz 静音",
+            "decode_check": "ffmpeg -v error -i out.mp4 -vn -f null -（0 行）"
+          },
+          "subtitle": {
+            "canonical_tag": "[中文]",
+            "legacy_alias": "[Chinese]",
+            "srt_blank_line": true,
+            "join": "\\n.join（每条 \\n 结尾，块间空行）；禁 ''.join",
+            "resync": "required（silencedetect -30dB/0.30s → 段内按字数 → 吸附 0.85s；不改字；ASR≤0.1s）",
+            "starts": "int 键、覆盖全部 segment；固定偏移才用 --shift",
+            "max_cue_chars": 26,
+            "assertions": [
+              "烧前：read_srt() 条数 == 台词切分条数",
+              "烧后：auto_finish_result.json 的 subtitle_cues/subtitle_verbatim 真实计算 == 条数/True",
+              "终检：4 份 SRT（1x、1.25x、package 副本）逐字/-->条数/read_srt 条数"
+            ]
+          },
+          "music": {
+            "bed_gain_db": 0.0,
+            "duck_db": -6,
+            "alimiter": "limit=-1.5dB:level=false",
+            "volumedetect": "挂链尾",
+            "dialogue_tolerance_db": 0.5,
+            "gap_target_db": [
+              8,
+              20
+            ],
+            "asr_verify_no_vocals": true,
+            "positive_gain_limit_db": 3,
+            "music_sr": 32000
+          },
+          "playback": {
+            "rate": 1.25,
+            "video_filter": "setpts=PTS/1.25",
+            "audio_filter": "atempo=1.25",
+            "order": "先 1:1 烧卡+硬字幕，再整条 1.25×；顺序不可反",
+            "explicit_out": true
+          },
+          "delivery": {
+            "ai_disclosure": true,
+            "delivery_json": true,
+            "four_tiers": [
+              "<名>_成片_1x.mp4",
+              "<名>_成片_1.25x.mp4",
+              "<名>_成片_1x_配乐.mp4",
+              "<名>_成片_1.25x_配乐.mp4"
+            ],
+            "video_md5_match": "1x 配乐视频流 MD5 == 1x",
+            "sr_consistent": true,
+            "no_overwrite": true
+          },
+          "segment_table": {
+            "segment_int_1_to_n": true,
+            "clips_count_eq_segments": true,
+            "every_segment_has_audio": true,
+            "duration_sec": [
+              4,
+              15
+            ],
+            "action_by_family": true
+          },
+          "probes": {
+            "real_starts": "_real_starts.json（int 键，覆盖全 segment）",
+            "drift": "计划 vs 实测差（24fps 取整；16 段可累计 4.3s）→ 漂移重定时；固定偏移才 --shift"
+          }
+        },
+        "tiers": [
+          "1x",
+          "1.25x",
+          "1x_配乐",
+          "1.25x_配乐"
+        ],
+        "outputs": [
+          "<名>_成片_1x.mp4",
+          "<名>_成片_1.25x.mp4",
+          "<名>_成片_1x_配乐.mp4",
+          "<名>_成片_1.25x_配乐.mp4"
+        ],
+        "cards": "可选（沿用 FT-CARDS-HARDSUB）",
+        "music": {
+          "pipeline": [
+            "dialogue_blocks 从 SRT 反推（合并<2.5s）",
+            "calibrate_music 完整链预渲染测 mean",
+            "gain_db = level_db - measured",
+            "bed_gain_db=0.0",
+            "duck=-6dB",
+            "alimiter=limit=-1.5dB:level=false",
+            "volumedetect 挂链尾",
+            "对白段 ≤±0.5dB；空隙 +8–20dB",
+            "ASR 验素材无人声；正增益>+3dB 重出素材"
+          ],
+          "order": "1x（烧卡+字幕）→1.25x；1x→mix→1x 配乐→1.25x 配乐（推荐）；顺序不可反",
+          "video_md5": "1x 配乐 -c:v copy 保证视频流 MD5==1x",
+          "sr": "四档音频 SR 一致（32000）",
+          "music_sr": 32000,
+          "bed_gain_db": 0.0,
+          "duck_db": -6,
+          "alimiter": "limit=-1.5dB:level=false",
+          "deprecated": {
+            "bed_gain_db": -2.5,
+            "duck_db": -12,
+            "sr": 48000
+          }
+        }
+      },
+      "constraints": {
+        "order_locked": true,
+        "audio_32k": true,
+        "bed_gain_db": 0.0,
+        "duck_db": -6,
+        "alimiter": "limit=-1.5dB:level=false",
+        "triple_assert": true,
+        "resync_required": true,
+        "four_tiers_explicit": true,
+        "ai_disclosure": true,
+        "cards": "optional",
+        "music": true,
+        "tiers_count": 4,
+        "sr": 32000,
+        "no_overwrite": true,
+        "video_md5_match": true,
+        "order_1x_then_125x": true
+      },
+      "estimated_seconds": 300,
+      "provenance": {
+        "source": "public-starter",
+        "license": "example config; see LICENSE"
+      },
+      "license": "内置模板（ffmpeg/字幕工具按本机许可）",
+      "ui": {
+        "label": "配乐四档成片",
+        "group": "finish",
+        "badge": "可选",
+        "summary": "1x/1.25x × 无配乐/配乐 四档；bed_gain_db=0、duck -6、alimiter -1.5dB level=false、32k；1x→mix→1x配乐→1.25x配乐；显式 --out；视频流 MD5 校验。",
+        "warnings": [
+          "不默认",
+          "bed_gain_db 必须 0（-2.5 已废）",
+          "duck -6（-12 仅记录）",
+          "四档显式命名防覆盖"
+        ]
+      },
+      "tags": [
+        "finish",
+        "music",
+        "four_tiers",
+        "1.25x",
+        "optional"
+      ],
+      "notes": "",
+      "generated_at": "2026-12-22T13:30:00+08:00"
+    },
+    {
+      "schema_version": 1,
+      "id": "FT-RAW",
+      "name": "成片裸档 · 仅 1x 无字幕无卡片",
+      "kind": "finish",
+      "status": "reference",
+      "mvp": false,
+      "mvp_wave": "M5",
+      "description": "仅 1x 无字幕无卡片无配乐；中间审片用；不作为交付档。",
+      "definition": {
+        "finish_recipe": "FT-RAW",
+        "pipeline": {
+          "order": [
+            "segment_table",
+            "starts_probe",
+            "srt_build",
+            "resync_required",
+            "triple_assert",
+            "concat_reencode_32k",
+            "music_optional",
+            "playback_1_25x",
+            "deliver_4_tiers",
+            "accept"
+          ],
+          "audio": {
+            "sample_rate": 32000,
+            "channels": 2,
+            "codec": "aac",
+            "concat": "-c:v copy -c:a aac -ar 32000 -ac 2",
+            "no_audio_copy": true,
+            "missing_audio_pad": "32000Hz 静音",
+            "decode_check": "ffmpeg -v error -i out.mp4 -vn -f null -（0 行）"
+          },
+          "subtitle": {
+            "canonical_tag": "[中文]",
+            "legacy_alias": "[Chinese]",
+            "srt_blank_line": true,
+            "join": "\\n.join（每条 \\n 结尾，块间空行）；禁 ''.join",
+            "resync": "required（silencedetect -30dB/0.30s → 段内按字数 → 吸附 0.85s；不改字；ASR≤0.1s）",
+            "starts": "int 键、覆盖全部 segment；固定偏移才用 --shift",
+            "max_cue_chars": 26,
+            "assertions": [
+              "烧前：read_srt() 条数 == 台词切分条数",
+              "烧后：auto_finish_result.json 的 subtitle_cues/subtitle_verbatim 真实计算 == 条数/True",
+              "终检：4 份 SRT（1x、1.25x、package 副本）逐字/-->条数/read_srt 条数"
+            ]
+          },
+          "music": {
+            "bed_gain_db": 0.0,
+            "duck_db": -6,
+            "alimiter": "limit=-1.5dB:level=false",
+            "volumedetect": "挂链尾",
+            "dialogue_tolerance_db": 0.5,
+            "gap_target_db": [
+              8,
+              20
+            ],
+            "asr_verify_no_vocals": true,
+            "positive_gain_limit_db": 3,
+            "music_sr": 32000
+          },
+          "playback": {
+            "rate": 1.25,
+            "video_filter": "setpts=PTS/1.25",
+            "audio_filter": "atempo=1.25",
+            "order": "先 1:1 烧卡+硬字幕，再整条 1.25×；顺序不可反",
+            "explicit_out": true
+          },
+          "delivery": {
+            "ai_disclosure": true,
+            "delivery_json": true,
+            "four_tiers": [
+              "<名>_成片_1x.mp4",
+              "<名>_成片_1.25x.mp4",
+              "<名>_成片_1x_配乐.mp4",
+              "<名>_成片_1.25x_配乐.mp4"
+            ],
+            "video_md5_match": "1x 配乐视频流 MD5 == 1x",
+            "sr_consistent": true,
+            "no_overwrite": true
+          },
+          "segment_table": {
+            "segment_int_1_to_n": true,
+            "clips_count_eq_segments": true,
+            "every_segment_has_audio": true,
+            "duration_sec": [
+              4,
+              15
+            ],
+            "action_by_family": true
+          },
+          "probes": {
+            "real_starts": "_real_starts.json（int 键，覆盖全 segment）",
+            "drift": "计划 vs 实测差（24fps 取整；16 段可累计 4.3s）→ 漂移重定时；固定偏移才 --shift"
+          }
+        },
+        "tiers": [
+          "1x raw"
+        ],
+        "outputs": [
+          "<名>_raw.mp4"
+        ],
+        "cards": false,
+        "music": false
+      },
+      "constraints": {
+        "order_locked": true,
+        "audio_32k": true,
+        "bed_gain_db": 0.0,
+        "duck_db": -6,
+        "alimiter": "limit=-1.5dB:level=false",
+        "triple_assert": true,
+        "resync_required": true,
+        "four_tiers_explicit": true,
+        "ai_disclosure": true,
+        "cards": false,
+        "music": false,
+        "subtitles": false,
+        "tiers_count": 1,
+        "not_for_delivery": true
+      },
+      "estimated_seconds": 20,
+      "provenance": {
+        "source": "public-starter",
+        "license": "example config; see LICENSE"
+      },
+      "license": "内置模板（ffmpeg/字幕工具按本机许可）",
+      "ui": {
+        "label": "成片裸档",
+        "group": "finish",
+        "badge": "reference",
+        "summary": "仅 1x 无字幕无卡片无配乐；中间审片用；不作为交付档。",
+        "warnings": [
+          "不交付（交付必须硬字幕）"
+        ]
+      },
+      "tags": [
+        "reference",
+        "finish",
+        "raw"
+      ],
+      "notes": "",
+      "generated_at": "2026-12-22T13:30:00+08:00"
+    }
+  ]
+}

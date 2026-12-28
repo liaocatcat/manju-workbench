@@ -1,0 +1,153 @@
+{
+  "schema_version": 1,
+  "recipes": [
+    {
+      "schema_version": 1,
+      "id": "FT-RAW",
+      "name": "成片裸档 · 仅 1x 无字幕无卡片",
+      "kind": "finish",
+      "status": "reference",
+      "mvp": false,
+      "mvp_wave": "M5",
+      "toolchain": "ffmpeg",
+      "generated_at": "2026-12-22T13:30:00+08:00",
+      "finish": {
+        "pipeline": {
+          "order": [
+            "segment_table",
+            "starts_probe",
+            "srt_build",
+            "resync_required",
+            "triple_assert",
+            "concat_reencode_32k",
+            "music_optional",
+            "playback_1_25x",
+            "deliver_4_tiers",
+            "accept"
+          ],
+          "audio": {
+            "sample_rate": 32000,
+            "channels": 2,
+            "codec": "aac",
+            "concat": "-c:v copy -c:a aac -ar 32000 -ac 2",
+            "no_audio_copy": true,
+            "missing_audio_pad": "32000Hz 静音",
+            "decode_check": "ffmpeg -v error -i out.mp4 -vn -f null -（0 行）"
+          },
+          "subtitle": {
+            "canonical_tag": "[中文]",
+            "legacy_alias": "[Chinese]",
+            "srt_blank_line": true,
+            "join": "\\n.join（每条 \\n 结尾，块间空行）；禁 ''.join",
+            "resync": "required（silencedetect -30dB/0.30s → 段内按字数 → 吸附 0.85s；不改字；ASR≤0.1s）",
+            "starts": "int 键、覆盖全部 segment；固定偏移才用 --shift",
+            "max_cue_chars": 26,
+            "assertions": [
+              "烧前：read_srt() 条数 == 台词切分条数",
+              "烧后：auto_finish_result.json 的 subtitle_cues/subtitle_verbatim 真实计算 == 条数/True",
+              "终检：4 份 SRT（1x、1.25x、package 副本）逐字/-->条数/read_srt 条数"
+            ]
+          },
+          "music": {
+            "bed_gain_db": 0.0,
+            "duck_db": -6,
+            "alimiter": "limit=-1.5dB:level=false",
+            "volumedetect": "挂链尾",
+            "dialogue_tolerance_db": 0.5,
+            "gap_target_db": [
+              8,
+              20
+            ],
+            "asr_verify_no_vocals": true,
+            "positive_gain_limit_db": 3,
+            "music_sr": 32000
+          },
+          "playback": {
+            "rate": 1.25,
+            "video_filter": "setpts=PTS/1.25",
+            "audio_filter": "atempo=1.25",
+            "order": "先 1:1 烧卡+硬字幕，再整条 1.25×；顺序不可反",
+            "explicit_out": true
+          },
+          "delivery": {
+            "ai_disclosure": true,
+            "delivery_json": true,
+            "four_tiers": [
+              "<名>_成片_1x.mp4",
+              "<名>_成片_1.25x.mp4",
+              "<名>_成片_1x_配乐.mp4",
+              "<名>_成片_1.25x_配乐.mp4"
+            ],
+            "video_md5_match": "1x 配乐视频流 MD5 == 1x",
+            "sr_consistent": true,
+            "no_overwrite": true
+          },
+          "segment_table": {
+            "segment_int_1_to_n": true,
+            "clips_count_eq_segments": true,
+            "every_segment_has_audio": true,
+            "duration_sec": [
+              4,
+              15
+            ],
+            "action_by_family": true
+          },
+          "probes": {
+            "real_starts": "_real_starts.json（int 键，覆盖全 segment）",
+            "drift": "计划 vs 实测差（24fps 取整；16 段可累计 4.3s）→ 漂移重定时；固定偏移才 --shift"
+          }
+        },
+        "tiers": [
+          "1x raw"
+        ],
+        "cards": false,
+        "music": false,
+        "outputs": [
+          "<名>_raw.mp4"
+        ],
+        "notes": "中间/审片用；无字幕、无卡片、无配乐；不进交付验收（交付必须硬字幕）。"
+      },
+      "constraints": {
+        "order_locked": true,
+        "audio_32k": true,
+        "bed_gain_db": 0.0,
+        "duck_db": -6,
+        "alimiter": "limit=-1.5dB:level=false",
+        "triple_assert": true,
+        "resync_required": true,
+        "four_tiers_explicit": true,
+        "ai_disclosure": true,
+        "cards": false,
+        "music": false,
+        "subtitles": false,
+        "tiers_count": 1,
+        "not_for_delivery": true
+      },
+      "estimated_seconds": 20,
+      "estimated_seconds_confidence": "estimate",
+      "estimated_seconds_note": "成片 ffmpeg 编码耗时随段数/时长变化。",
+      "motion": null,
+      "content_rating": "any",
+      "style_hints": [],
+      "provenance": {
+        "source": "public-starter",
+        "license": "example config; see LICENSE"
+      },
+      "ui": {
+        "label": "成片裸档",
+        "group": "finish",
+        "badge": "reference",
+        "summary": "仅 1x 无字幕无卡片无配乐；中间审片用；不作为交付档。",
+        "warnings": [
+          "不交付（交付必须硬字幕）"
+        ]
+      },
+      "tags": [
+        "reference",
+        "finish",
+        "raw"
+      ],
+      "notes": ""
+    }
+  ]
+}

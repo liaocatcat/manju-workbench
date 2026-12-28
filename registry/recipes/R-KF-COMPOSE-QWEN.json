@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "recipes": [
+    {
+      "schema_version": 1,
+      "id": "R-KF-COMPOSE-QWEN",
+      "kind": "keyframe",
+      "status": "active",
+      "name": "关键帧合成 · Qwen Edit（示例）",
+      "keyframe": {
+        "engine": "qwen_edit",
+        "base": "qwen_image_2.1_base_int8.safetensors",
+        "clip": "qwen3vl_8b_int8_convrot.safetensors",
+        "vae": "qwen_image_2.1_vae_bf16.safetensors",
+        "loras": [],
+        "steps": 14,
+        "cfg": 1.0,
+        "sampler": "euler",
+        "scheduler": "simple",
+        "size": [
+          1088,
+          1920
+        ]
+      },
+      "provenance": {
+        "source": "public-starter",
+        "license": "example config; see LICENSE"
+      }
+    }
+  ]
+}

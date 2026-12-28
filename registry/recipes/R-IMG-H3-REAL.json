@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "recipes": [
+    {
+      "schema_version": 1,
+      "id": "R-IMG-H3-REAL",
+      "kind": "image",
+      "status": "reference",
+      "name": "H3 Image 定妆（示例）",
+      "content_rating": [
+        "sfw"
+      ],
+      "toolchain": "comfy",
+      "image": {
+        "engine": "h3img_t2i",
+        "base": "minimax_h3_image_pruned_w4a8.safetensors",
+        "clip": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+        "vae": "minimax_h3_image_vae_fp16.safetensors",
+        "loras": [
+          {
+            "name": "minimax_h3_image_style_lora.safetensors",
+            "strength": 0.85,
+            "group": "style"
+          }
+        ],
+        "steps": 6,
+        "cfg": 1.0,
+        "sampler": "euler",
+        "scheduler": "simple",
+        "lang": "en",
+        "size": [
+          1760,
+          2368
+        ],
+        "sizes": {
+          "portrait": [
+            1760,
+            2368
+          ],
+          "landscape": [
+            2496,
+            1664
+          ],
+          "fourview": [
+            2048,
+            1152
+          ],
+          "keyframe": [
+            1088,
+            1920
+          ]
+        },
+        "min_mp": {
+          "portrait": 4.0,
+          "fourview": 2.3,
+          "keyframe": 2.0
+        },
+        "constraints": {
+          "multiple_of": 32
+        }
+      },
+      "provenance": {
+        "source": "public-starter",
+        "license": "example config; see LICENSE"
+      }
+    }
+  ]
+}

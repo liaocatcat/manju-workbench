@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "version": "2.22",
+  "note": "Public starter rule summary. The executable checks live in app/core/validator.py; add your own production rules here as needed.",
+  "rules": [
+    {
+      "id": "C01",
+      "level": "error",
+      "forceable": false,
+      "title": "Pika 与加速底模/LoRA 互斥"
+    },
+    {
+      "id": "C02",
+      "level": "error",
+      "forceable": false,
+      "title": "steps 不低于加速 LoRA 声明步数"
+    },
+    {
+      "id": "C03",
+      "level": "error",
+      "forceable": false,
+      "title": "视频分辨率不低于 0.7MP"
+    },
+    {
+      "id": "C08",
+      "level": "error",
+      "forceable": false,
+      "title": "模型必须在 registry 中登记且可用"
+    },
+    {
+      "id": "C13",
+      "level": "error",
+      "forceable": false,
+      "title": "内容分级与 18+ 同意闸门"
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "recipes": [
+    {
+      "schema_version": 1,
+      "id": "R-IMG-25DE",
+      "kind": "image",
+      "status": "active",
+      "name": "2.5D E MOSS 定妆（示例）",
+      "content_rating": [
+        "sfw"
+      ],
+      "toolchain": "comfy",
+      "image": {
+        "engine": "moss_t2i",
+        "base": "moss_image_sft_int8_convrot.safetensors",
+        "clip": "qwen3.5_9b_int8_convrot.safetensors",
+        "vae": "flux2-vae_small.safetensors",
+        "loras": [],
+        "steps": 15,
+        "cfg": 2.5,
+        "sampler": "euler",
+        "scheduler": "simple",
+        "lang": "en",
+        "size": [
+          2048,
+          1152
+        ],
+        "sizes": {
+          "fourview": [
+            2048,
+            1152
+          ]
+        },
+        "min_mp": {},
+        "constraints": {
+          "multiple_of": 16
+        }
+      },
+      "provenance": {
+        "source": "public-starter",
+        "license": "example config; see LICENSE"
+      }
+    }
+  ]
+}

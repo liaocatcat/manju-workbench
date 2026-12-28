@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "recipes": [
+    {
+      "schema_version": 1,
+      "id": "R-KF-COMPOSE-H3",
+      "kind": "keyframe",
+      "status": "active",
+      "name": "关键帧合成 · H3 Image Edit（示例）",
+      "toolchain": "comfy",
+      "keyframe": {
+        "engine": "h3img_edit",
+        "builder": "h3_image_edit",
+        "base": "minimax_h3_image_pruned_w4a8.safetensors",
+        "clip": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+        "clip_type": "minimax",
+        "vae": "minimax_h3_image_vae_fp16.safetensors",
+        "loras": [
+          {
+            "name": "minimax_h3_image_style_lora.safetensors",
+            "strength": 0.85,
+            "group": "style"
+          }
+        ],
+        "steps": 6,
+        "cfg": 1.0,
+        "sampler": "euler",
+        "scheduler": "simple",
+        "size": [
+          1088,
+          1920
+        ],
+        "base_role_policy": {
+          "wide_medium_group": "scene_board (base, Picture 1)"
+        },
+        "refs_max": 9,
+        "chars_max": 4,
+        "keyframe_policy": "keyframe_compose"
+      },
+      "keyframe_policy": "keyframe_compose",
+      "quality_profile": "production",
+      "content_rating": "any",
+      "provenance": {
+        "source": "public-starter",
+        "license": "example config; see LICENSE"
+      }
+    }
+  ]
+}

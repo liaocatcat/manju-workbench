@@ -1,0 +1,43 @@
+{
+  "name": "dsh-manju-workbench",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "漫剧工坊（Manju Workbench）DSH 插件（Host-only）：把本机 8780 工坊包装成 60 个 mw_* 工具（项目/画风/组合/模板/模型、计划预览与切换、剧本与提示词、资产/关键帧/视频、任务/队列/成片/交付；工作流导入/按 recipe 生成/权重与 LoRA/运行；创作工作台无限画布/视频剪辑台/字幕台/悬浮卡片；mw_api_request 通用兜底）+ 运行时技能 manju-workbench。工坊本地 8780，无鉴权、不读取/不发送 token。",
+  "keywords": [
+    "dsh",
+    "dsh-bundle",
+    "manju",
+    "workbench",
+    "漫剧工坊"
+  ],
+  "license": "SEE LICENSE IN ../LICENSE",
+  "engines": {
+    "dsh": "^0.3.0-rc.1"
+  },
+  "exports": {
+    ".": "./lib/index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "lib/index.js",
+    "cordis.patch.yml",
+    "skills/**",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "install.ps1",
+    "test/mock-ctx.test.mjs"
+  ],
+  "scripts": {
+    "test": "node test/mock-ctx.test.mjs",
+    "test:real": "node test/mock-ctx.test.mjs --real",
+    "check": "node --check lib/index.js && node --check test/mock-ctx.test.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

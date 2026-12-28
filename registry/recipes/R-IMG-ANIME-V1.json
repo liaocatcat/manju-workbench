@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "recipes": [
+    {
+      "schema_version": 1,
+      "id": "R-IMG-ANIME-V1",
+      "kind": "image",
+      "status": "active",
+      "name": "日漫赛璐璐 Qwen 定妆（示例）",
+      "content_rating": [
+        "sfw"
+      ],
+      "toolchain": "comfy",
+      "image": {
+        "engine": "qw_t2i",
+        "base": "qwen_image_2.1_base_int8.safetensors",
+        "clip": "qwen3vl_8b_int8_convrot.safetensors",
+        "vae": "qwen_image_2.1_vae_bf16.safetensors",
+        "loras": [],
+        "steps": 18,
+        "cfg": 1.0,
+        "sampler": "euler",
+        "scheduler": "simple",
+        "lang": "zh",
+        "size": [
+          1280,
+          720
+        ],
+        "sizes": {
+          "portrait": [
+            1088,
+            1920
+          ]
+        },
+        "min_mp": {},
+        "constraints": {
+          "multiple_of": 16
+        }
+      },
+      "provenance": {
+        "source": "public-starter",
+        "license": "example config; see LICENSE"
+      }
+    }
+  ]
+}

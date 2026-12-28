@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Manju Workbench",
+    "description": "Bridges the local Manju Workbench (http://127.0.0.1:8780) into 60 mw_* tools: projects, styles/recipes/templates/models, plan preview and switch, screenplay and prompts, asset/keyframe/video generation, job polling/cancel/retry, queue, finish and delivery; workflows (import, recipe-based generate, weight/LoRA editing, run/poll/cancel); the creative workbench (infinite canvas, video editor, subtitle editor, floating cards — edit documents and render directly); and mw_api_request as a generic escape hatch for any /api/ path (full-platform operation). Registers the manju-workbench runtime skill; the workbench AI/floating assistant is bridged to DSH sessions by this plugin, and the assistant model can be switched through the plugin. In a new session, load the manju-workbench skill or just ask to check the workbench status; the workbench UI opens in a browser at 8780. Host tool bridge only: no DSH settings page or client entry, no task bridge; reads and sends no token; finish and edit render are synchronous (up to about 600s each)."
+  }
+}

@@ -1,0 +1,18 @@
+# dsh-manju-workbench —— 漫剧工坊（Manju Workbench）DSH Host 插件（工具桥）
+#
+# 安装（二选一）：
+#   1) 在 DSH 会话里调用 plugin_manager：action=install_bundle，target=<本目录的绝对路径>
+#   2) DSH 设置 → 插件 → Add plugin → 选择本目录
+# 不要手改 DSH profile。
+#
+# 配置：
+#   workbenchUrl  本机工坊地址，默认 http://127.0.0.1:8780（工坊仅本机、无鉴权、不需要 token）
+#   workspacePath 可选，仅用于 mw_status 展示；不填留空即可（插件通过 HTTP 访问工坊，不直接读写其文件）
+#
+# 卸载：plugin_manager action=remove_bundle target=dsh-manju-workbench
+- insert:
+    - id: manju-workbench
+      name: dsh-manju-workbench
+      config:
+        workbenchUrl: 'http://127.0.0.1:8780'
+        workspacePath: ''

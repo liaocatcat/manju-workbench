@@ -1,0 +1,267 @@
+/* ==========================================================================
+   Combo Studio · 自定义底模/LoRA 选择器 + 组合库保存弹窗
+   - 仅补充 planEngine/SlotEditor/ComboStudioPage 新交互所需样式；
+   - 复用 tokens.css 变量与现有 .select/.badge/.slot-row 视觉。
+   ========================================================================== */
+
+/* ---------------------------------------------- 模型清单搜索（底模 / LoRA） */
+.model-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+.model-field > .select,
+.model-field .select__control {
+  width: 100%;
+}
+.model-field__tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.mini-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  cursor: pointer;
+  transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease), background var(--dur) var(--ease);
+}
+.mini-link:hover:not(:disabled) {
+  color: var(--accent);
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+.mini-link:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.mini-link[aria-expanded='true'] {
+  color: var(--accent);
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+
+.model-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  box-shadow: var(--shadow-sm);
+}
+.model-panel__search {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text-3);
+}
+.model-panel__search:focus-within {
+  border-color: var(--border-focus);
+}
+.model-panel__input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-sm);
+}
+.model-panel__input::placeholder {
+  color: var(--text-3);
+}
+.model-panel__clear {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.model-panel__clear:hover {
+  background: var(--surface-active);
+  color: var(--text);
+}
+.model-panel__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 216px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.model-panel__empty {
+  padding: 6px;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+.model-panel__foot {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 0 2px;
+  color: var(--text-3);
+  font-size: 10px;
+  line-height: 1.45;
+}
+.model-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 7px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+.model-option:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--border);
+}
+.model-option.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+}
+.model-option.is-missing {
+  border-style: dashed;
+  border-color: var(--danger-border);
+  color: var(--text-2);
+}
+.model-option:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.model-option__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.model-option__meta {
+  flex-shrink: 0;
+  color: var(--text-3);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.model-option.is-active .model-option__name {
+  color: var(--accent);
+}
+
+.model-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 3px 6px;
+  border-radius: var(--r-xs);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.model-notice svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.model-notice--danger {
+  color: var(--danger);
+  background: var(--danger-soft);
+  border: 1px solid var(--danger-border);
+}
+.model-notice--warn {
+  color: var(--warn);
+  background: var(--warn-soft);
+  border: 1px solid var(--warn-border);
+}
+
+/* ------------------------------------------------------- LoRA 添加行 / 权重 */
+.lora-editor__addrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.lora-editor__addrow .lora-editor__add {
+  flex: 0 1 220px;
+  min-width: 140px;
+}
+.lora-chip__w {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-2);
+}
+.lora-chip__w-input {
+  width: 40px;
+  height: 18px;
+  margin-left: 1px;
+  padding: 0 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-xs);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  text-align: center;
+}
+.lora-chip__w-input:focus {
+  outline: none;
+  border-color: var(--border-focus);
+}
+
+/* --------------------------------------------------- 另存为我的组合（组合库） */
+.custom-save {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.custom-save .field {
+  margin: 0;
+}
+.custom-save .save-dialog__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.custom-save .checkbox {
+  margin: 0;
+}
+
+@media (max-width: 720px) {
+  .model-panel__list {
+    max-height: 180px;
+  }
+  .model-option {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .model-option__meta {
+    white-space: normal;
+  }
+}
