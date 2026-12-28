@@ -81,7 +81,23 @@ def _clean_knowledge_ids(value: Any, *, limit: int = KNOWLEDGE_REF_MAX) -> list[
 
 def _status_of(conv: dict) -> str:
     if conv.get("running"):
-        return "input-required" if conv.get("pending_input") else "running"
+        pending = [str(x) for x in (conv.get("pending_input") or []) if str(x)]
+        batches = [b for b in (conv.get("pending_questions") or []) if isinstance(b, dict)]
+        has_active_question = any(
+            b.get("status") in bridge.QUESTION_ACTIVE_STATUSES for b in batches
+        )
+        has_answered_question = any(b.get("status") == "answered" for b in batches)
+        if has_active_question:
+            return "input-required"
+        # Non-question interactions (approval, plan review, ...) still require
+        # the DSH surface.  A stale 'question' marker after an answer was
+        # accepted must not drop the UI back into input-required while the
+        # plugin finishes admitting the answer.
+        if any(item != "question" for item in pending):
+            return "input-required"
+        if "question" in pending and not has_answered_question:
+            return "input-required"
+        return "running"
     msgs = conv.get("messages") or []
     for msg in reversed(msgs):
         if msg.get("role") == "assistant":
@@ -118,6 +134,7 @@ def _data_from_conv(conv: dict, dsh: dict, *, status: str | None = None, reply: 
         "status": status,
         "reply": reply,
         "pending_input": pending_input if pending_input is not None else (conv.get("pending_input") or []),
+        "pending_questions": bridge._visible_question_batches(conv),
         "dsh": dsh,
         "error": error,
         "error_code": error_code,
@@ -203,6 +220,7 @@ def _heal_no_session_turn(st, conv: dict, text: str = "助手启动被中断（�
         bridge.finalize_message_process(placeholder, "error")
     conv["running"] = False
     conv["pending_input"] = []
+    conv["pending_questions"] = []
     conv["active_request_id"] = None
     bridge.save_conversation(st, conv)
 
@@ -693,6 +711,7 @@ async def assistant_status(request: Request):
             "running": bool(conv.get("running", False)),
             "status": _status_of(conv),
             "pending_input": conv.get("pending_input") or [],
+            "pending_questions": bridge._visible_question_batches(conv),
             "dsh": dsh,
             "selected_model": dsh.get("selected_model"),
             "default_model": dsh.get("default_model"),
@@ -1031,6 +1050,7 @@ async def assistant_chat(request: Request, body: dict = Body(default={})):
         conv["running"] = False
         conv["active_request_id"] = None
         conv["pending_input"] = []
+        conv["pending_questions"] = []
     elif bridge._assistant_placeholder(conv) is not None:
         # Idle conversation with a leftover running placeholder (e.g. partial
         # cancel write): finalize it before starting the next turn.
@@ -1067,6 +1087,7 @@ async def assistant_chat(request: Request, body: dict = Body(default={})):
     _append_placeholder(conv)
     conv["running"] = True
     conv["pending_input"] = []
+    conv["pending_questions"] = []
     request_id = new_id("areq")
     conv["active_request_id"] = request_id
     bridge.save_conversation(st, conv)
@@ -1149,6 +1170,77 @@ async def assistant_poll(request: Request, body: dict = Body(default={})):
     return _ok(_data_from_conv(conv, dsh))
 
 
+@router.post("/assistant/questions/answer", dependencies=AUTH)
+async def assistant_answer_question(request: Request, body: dict = Body(default={})):
+    """Submit answers for the current DSH ask_user_question batch from the workbench.
+
+    The plugin owns the live waiter inside DSH; this endpoint validates and
+    records the answer, then enqueues a question_answer request for the plugin.
+    The conversation stays running and the user's next poll follows the agent
+    continuation.
+    """
+    st = _st(request)
+    conv_id = str(body.get("conversation_id") or "").strip() or None
+    conv = bridge.load_conversation(st, conv_id)
+    qid = str(body.get("question_id") or "").strip()
+    if not qid:
+        raise ValidationError(
+            "缺少 question_id",
+            errors=[{"code": "E_VALIDATION", "message": "question_id 必填"}],
+        )
+    batches = [b for b in (conv.get("pending_questions") or []) if isinstance(b, dict)]
+    target = next((b for b in batches if b.get("id") == qid), None)
+    if target is None:
+        raise ManjuError("E_NOT_FOUND", "问题不存在或已结束", http_status=404)
+    status = target.get("status")
+    if status not in bridge.QUESTION_ACTIVE_STATUSES:
+        raise ConflictError(
+            "该问题已处理或已失效",
+            fix="刷新对话状态；若仍有新的提问，在新的问题卡片中回答",
+        )
+    if not conv.get("running") or not conv.get("session_id"):
+        raise ConflictError(
+            "当前没有运行中的助手回合",
+            fix="等待助手继续运行，或重新发送消息",
+        )
+    questions = target.get("questions") if isinstance(target.get("questions"), list) else []
+    answers = bridge.normalize_question_answers(body.get("answers"), questions)
+    now = now_iso()
+    target["status"] = "answered"
+    target["answers"] = answers
+    target["answered_at"] = now
+    target.pop("error", None)
+    # Keep the question marker while another batch is still open; once the
+    # last batch is answered, clear it so /poll (and the UI) can move on.
+    still_open = any(
+        b.get("status") in bridge.QUESTION_ACTIVE_STATUSES for b in batches
+    )
+    pending = [str(x) for x in (conv.get("pending_input") or []) if str(x)]
+    if still_open:
+        if "question" not in pending:
+            pending.append("question")
+    else:
+        pending = [x for x in pending if x != "question"]
+    conv["pending_input"] = pending
+    request_id = new_id("areq")
+    bridge.enqueue_request(
+        st,
+        {
+            "id": request_id,
+            "type": "question_answer",
+            "conversation_id": conv["id"],
+            "session_id": conv.get("session_id"),
+            "question_id": qid,
+            "call_id": target.get("call_id"),
+            "answers": answers,
+            "created_at": now,
+        },
+    )
+    bridge.save_conversation(st, conv)
+    dsh = await bridge.probe_integration(st)
+    return _ok(_data_from_conv(conv, dsh))
+
+
 @router.post("/assistant/cancel", dependencies=AUTH)
 async def assistant_cancel(request: Request, body: dict = Body(default={})):
     st = _st(request)
@@ -1186,6 +1278,7 @@ async def assistant_cancel(request: Request, body: dict = Body(default={})):
         bridge.finalize_message_process(placeholder, "done")
     conv["running"] = False
     conv["pending_input"] = []
+    conv["pending_questions"] = []
     conv["active_request_id"] = None
     bridge.save_conversation(st, conv)
     dsh = await bridge.probe_integration(st)
@@ -1290,6 +1383,45 @@ async def assistant_inbox_result(request: Request, body: dict = Body(default={})
         req["finished_at"] = now_iso()
         bridge.save_inbox(st, items)
         return _ok({"accepted": True, "final": True, "probe": req.get("type") == "health"})
+    if req.get("type") == "question_answer":
+        raw_result = body.get("result")
+        result = raw_result if isinstance(raw_result, dict) else {}
+        req["result"] = result
+        req["status"] = "done"
+        req["finished_at"] = now_iso()
+        target_id = req.get("conversation_id")
+        convs = bridge.load_conversations(st)
+        conv = next((c for c in convs if c["id"] == target_id), None) if isinstance(target_id, str) and target_id else None
+        if conv is None:
+            result_session = body.get("session_id") or req.get("session_id")
+            if result_session:
+                conv = next((c for c in convs if c.get("session_id") == str(result_session)), None)
+        if conv is not None:
+            qid = str(req.get("question_id") or result.get("question_id") or "")
+            batch = next(
+                (b for b in (conv.get("pending_questions") or []) if isinstance(b, dict) and b.get("id") == qid),
+                None,
+            )
+            if batch is not None:
+                if result.get("ok") is True:
+                    batch["status"] = "answered"
+                    batch["answered_at"] = batch.get("answered_at") or now_iso()
+                    batch.pop("error", None)
+                else:
+                    # The answer never reached DSH: unlock the card again with
+                    # the plugin's error so the user can retry.
+                    if batch.get("status") == "answered":
+                        batch["status"] = "pending"
+                        batch.pop("answers", None)
+                        batch.pop("answered_at", None)
+                    batch["error"] = str(result.get("error") or "回答未能送达 DSH，请重试")
+                    pending = [str(x) for x in (conv.get("pending_input") or []) if str(x)]
+                    if conv.get("running") and "question" not in pending:
+                        pending.append("question")
+                    conv["pending_input"] = pending
+                bridge.save_conversation(st, conv)
+        bridge.save_inbox(st, items)
+        return _ok({"accepted": True, "final": True, "question_answer": True, "ok": result.get("ok") is True})
     final = bool(body.get("final", False))
     result_session = body.get("session_id")
     target_id = req.get("conversation_id")
@@ -1326,6 +1458,7 @@ async def assistant_inbox_result(request: Request, body: dict = Body(default={})
             bridge.finalize_message_process(placeholder, "done")
         conv["running"] = False
         conv["pending_input"] = []
+        conv["pending_questions"] = []
         if conv.get("active_request_id") == request_id or not active_req:
             conv["active_request_id"] = None
         bridge.finish_request(st, request_id)

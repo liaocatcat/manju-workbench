@@ -3789,6 +3789,310 @@ export function apply(ctx, rawConfig) {
 
     const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
+    /* ------------------------------------------- 工坊内回答 ask_user_question */
+    // A workbench turn can call the blocking ask_user_question tool.  The DSH
+    // Web client would normally own that request, but then the workbench (which
+    // launched the turn) could not answer it.  For sessions with a live chat/poll
+    // request we claim the request first, publish the question to the workbench,
+    // and resume the waiter when the user answers there.  Other DSH sessions
+    // pass straight through (next()) so their question UI is unchanged.
+    const QUESTION_GRACE_MS = 4000
+    const pendingQuestionBatches = new Map() // batchId -> waiter entry
+    const questionBatchesBySession = new Map() // sessionId -> Set(batchId)
+    const questionGraceUntil = new Map() // sessionId -> timestamp after an answer
+
+    const questionForBridge = (raw, index) => {
+      if (!isPlainObject(raw)) return null
+      const out = {
+        id: String(raw.id || `q${index + 1}`),
+        question: String(raw.question || ''),
+      }
+      if (raw.header) out.header = String(raw.header)
+      if (raw.detail) out.detail = String(raw.detail)
+      if (Array.isArray(raw.options)) {
+        out.options = raw.options
+          .map((option) => {
+            if (!isPlainObject(option)) return null
+            const label = String(option.label || '')
+            if (!label) return null
+            return {
+              label,
+              ...(option.description ? { description: String(option.description) } : {}),
+            }
+          })
+          .filter(Boolean)
+      }
+      if (raw.multiSelect === true || raw.multi_select === true) out.multiSelect = true
+      if (isPlainObject(raw.intent)) out.intent = raw.intent
+      return out.question ? out : null
+    }
+
+    const pendingQuestionSnapshots = (sessionId) => {
+      const out = []
+      for (const entry of pendingQuestionBatches.values()) {
+        if (!entry || entry.sessionId !== sessionId) continue
+        if (entry.state !== 'pending' && entry.state !== 'continued') continue
+        out.push({
+          id: entry.batchId,
+          session_id: entry.sessionId,
+          call_id: entry.callId,
+          timed: entry.timed === true,
+          questions: entry.questions,
+          status: entry.state === 'continued' ? 'continued' : 'pending',
+          created_at: entry.createdAt,
+        })
+      }
+      return out.sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')))
+    }
+
+    const hasPendingQuestion = (sessionId) => {
+      for (const entry of pendingQuestionBatches.values()) {
+        if (entry && entry.sessionId === sessionId && entry.state === 'pending') return true
+      }
+      return false
+    }
+
+    const findActiveTurnRequest = (sessionId) => {
+      for (const [requestId, info] of active) {
+        if (!info || !sessionId || info.sessionId !== sessionId) continue
+        const type = info.type
+        if (type && type !== 'chat' && type !== 'poll') continue
+        return requestId
+      }
+      return ''
+    }
+
+    const detachQuestionEntry = (entry) => {
+      if (!entry || entry.detached) return
+      entry.detached = true
+      pendingQuestionBatches.delete(entry.batchId)
+      const set = questionBatchesBySession.get(entry.sessionId)
+      if (set) {
+        set.delete(entry.batchId)
+        if (!set.size) questionBatchesBySession.delete(entry.sessionId)
+      }
+      if (entry.signal && entry.onAbort) {
+        try {
+          entry.signal.removeEventListener('abort', entry.onAbort)
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+
+    const rejectPendingQuestions = (sessionId, message) => {
+      for (const entry of [...pendingQuestionBatches.values()]) {
+        if (!entry || entry.settled) continue
+        if (sessionId && entry.sessionId !== sessionId) continue
+        entry.settled = true
+        entry.state = 'closed'
+        detachQuestionEntry(entry)
+        const reject = entry.reject
+        entry.resolve = null
+        entry.reject = null
+        try {
+          if (reject) reject(new Error(message || '问题已取消'))
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+
+    const notifyPendingQuestions = async (sessionId) => {
+      const requestId = findActiveTurnRequest(sessionId)
+      if (!requestId) return
+      const batches = pendingQuestionSnapshots(sessionId)
+      try {
+        await postResult({
+          request_id: requestId,
+          final: false,
+          session_id: sessionId,
+          status: batches.length ? 'input-required' : 'running',
+          reply: '',
+          pending_input: batches.length ? ['question'] : [],
+          pending_questions: batches,
+        })
+      } catch {
+        /* best effort; the wait loop will publish the same snapshot */
+      }
+    }
+
+    const handleQuestionRequest = async (request, next) => {
+      // Only blocking questions are claimed here.  Timed questions keep their
+      // DSH Web / projection answerer so the standalone DSH experience and the
+      // continued-reply protocol stay intact.
+      if (!request || request.wait !== undefined) return next()
+      const agent = request.agent
+      const sessionId = String((agent && agent.session && agent.session.id) || (agent && agent.id) || '')
+      if (!agent || !sessionId) return next()
+      const activeTurn = findActiveTurnRequest(sessionId)
+      if (!activeTurn) return next()
+      const questions = (Array.isArray(request.questions) ? request.questions : [])
+        .map(questionForBridge)
+        .filter(Boolean)
+      if (!questions.length) return next()
+
+      const batchId = `q_${randomUUID().replace(/-/g, '').slice(0, 16)}`
+      const callId = request.wait && request.wait.callId ? String(request.wait.callId) : null
+      const entry = {
+        batchId,
+        sessionId,
+        agent,
+        callId,
+        timed: Boolean(request.wait && request.wait.timed),
+        questions,
+        state: 'pending',
+        createdAt: new Date().toISOString(),
+        settled: false,
+        detached: false,
+        signal: null,
+        onAbort: null,
+        resolve: null,
+        reject: null,
+      }
+      const answerPromise = new Promise((resolve, reject) => {
+        entry.resolve = resolve
+        entry.reject = reject
+      })
+      pendingQuestionBatches.set(batchId, entry)
+      let set = questionBatchesBySession.get(sessionId)
+      if (!set) {
+        set = new Set()
+        questionBatchesBySession.set(sessionId, set)
+      }
+      set.add(batchId)
+
+      const onAbort = () => {
+        if (entry.settled) return
+        entry.settled = true
+        entry.state = 'closed'
+        detachQuestionEntry(entry)
+        const reject = entry.reject
+        entry.resolve = null
+        entry.reject = null
+        try {
+          if (reject) reject(new Error('DSH 已取消这个问题'))
+        } catch {
+          /* ignore */
+        }
+      }
+      if (request.signal) {
+        if (request.signal.aborted) {
+          onAbort()
+        } else {
+          entry.signal = request.signal
+          entry.onAbort = onAbort
+          request.signal.addEventListener('abort', onAbort, { once: true })
+        }
+      }
+      void notifyPendingQuestions(sessionId)
+      try {
+        const answer = await answerPromise
+        entry.settled = true
+        entry.state = 'answered'
+        detachQuestionEntry(entry)
+        return answer
+      } catch (error) {
+        detachQuestionEntry(entry)
+        throw error
+      }
+    }
+
+    const handleQuestionAnswer = async (request) => {
+      const batchId = String(request.question_id || '')
+      const base = {
+        request_id: request.id,
+        final: true,
+        type: 'question_answer',
+        session_id: request.session_id || null,
+      }
+      const fail = async (message) => {
+        await postResult({ ...base, result: { ok: false, error: message, question_id: batchId } })
+      }
+      const entry = pendingQuestionBatches.get(batchId)
+      if (!entry || entry.settled || entry.state !== 'pending') {
+        await fail('问题已结束或已过期')
+        return
+      }
+      const rawAnswers = Array.isArray(request.answers) ? request.answers : null
+      if (!rawAnswers || rawAnswers.length !== entry.questions.length) {
+        await fail('回答与问题数量不一致')
+        return
+      }
+      const expected = new Map(entry.questions.map((q) => [q.id, q]))
+      const seen = new Set()
+      const answers = []
+      for (const raw of rawAnswers) {
+        if (!isPlainObject(raw)) {
+          await fail('回答格式无效')
+          return
+        }
+        const qid = String(raw.id || '')
+        const question = expected.get(qid)
+        if (!question || seen.has(qid)) {
+          await fail('回答包含未知或重复的问题 id')
+          return
+        }
+        seen.add(qid)
+        const allowed = new Set((question.options || []).map((option) => option.label))
+        const selected = Array.isArray(raw.selected)
+          ? raw.selected.filter((label) => typeof label === 'string')
+          : []
+        if (selected.some((label) => !allowed.has(label))) {
+          await fail('回答选择了不存在的选项')
+          return
+        }
+        const custom = typeof raw.custom === 'string' ? raw.custom.trim() : ''
+        const normalized = {
+          id: qid,
+          selected: custom === '' || question.multiSelect === true ? [...new Set(selected)] : [],
+        }
+        if (custom) normalized.custom = custom
+        answers.push(normalized)
+      }
+      if (seen.size !== entry.questions.length) {
+        await fail('缺少部分问题的回答')
+        return
+      }
+      entry.settled = true
+      entry.state = 'answered'
+      const resolve = entry.resolve
+      entry.resolve = null
+      entry.reject = null
+      detachQuestionEntry(entry)
+      questionGraceUntil.set(entry.sessionId, Date.now() + QUESTION_GRACE_MS)
+      try {
+        if (resolve) resolve({ answers })
+      } catch {
+        /* ignore */
+      }
+      await postResult({
+        ...base,
+        result: { ok: true, question_id: batchId, delivered: 'foreground' },
+      })
+    }
+
+    // Register first in the answerer waterfall so a workbench-launched turn is
+    // answered here instead of by the DSH Web client.  All other sessions call
+    // next() synchronously and behave exactly as before.
+    if (typeof scope.on === 'function') {
+      try {
+        scope.on('user-questions/request', handleQuestionRequest, { prepend: true })
+      } catch {
+        /* older DSH without user-questions: no inline answering, manual DSH fallback remains */
+      }
+      try {
+        scope.effect(
+          () => () => {
+            rejectPendingQuestions('', '漫剧工坊插件已重载，问题已取消')
+          },
+          'manju-workbench: pending user questions',
+        )
+      } catch {
+        /* ignore */
+      }
+    }
+
     /* --------------------------------------------------- 实时过程（思考/工具） */
     // DSH exposes durable assistant/message + tool/call + tool/result events and
     // an opt-in live assistant stream. We turn those into one ordered process
@@ -4446,6 +4750,7 @@ export function apply(ctx, rawConfig) {
           status,
           reply: reply || '',
           pending_input: Array.isArray(pending) ? pending : [],
+          pending_questions: pendingQuestionSnapshots(sessionId),
           tool_calls: Array.isArray(toolCalls) ? toolCalls : [],
           after_seq: afterSeq !== undefined ? afterSeq : null,
           cursor: cursor ?? null,
@@ -4516,17 +4821,31 @@ export function apply(ctx, rawConfig) {
           const cursor = Number.isFinite(Number(state.cursor)) ? Number(state.cursor) : null
           if (cursor !== null && (afterSeq === undefined || cursor >= afterSeq)) afterSeq = cursor
           const timedOut = Date.now() - started > maxMs
-          const final = status !== 'running' || timedOut
+          // A blocking ask_user_question is still owned by our waiter even if
+          // the DSH wait reports input-required (or briefly idle).  Keep the
+          // workbench request alive until the user answers; otherwise the
+          // plugin would abandon the question and the workbench card would have
+          // no live consumer to receive the reply.  A short grace window after
+          // an answer bridges the moment before DSH clears its pendingInput.
+          const ownQuestionPending = hasPendingQuestion(sessionId)
+          const questionGrace = (questionGraceUntil.get(sessionId) || 0) > Date.now()
+          const waitingForQuestion = ownQuestionPending || (status === 'input-required' && questionGrace)
+          let effectiveStatus = status
+          if (ownQuestionPending && status !== 'error') effectiveStatus = 'input-required'
+          const effectivePending = ownQuestionPending && !pending.includes('question')
+            ? [...pending, 'question']
+            : pending
+          const final = (effectiveStatus !== 'running' && !waitingForQuestion) || timedOut
           if (final) {
-            const reply = status === 'running' ? '' : summary.reply
+            const reply = effectiveStatus === 'running' ? '' : summary.reply
             await finish({
-              status,
+              status: effectiveStatus,
               reply,
-              pending,
+              pending: effectivePending,
               cursor,
               reason,
               toolCalls: summary.toolCalls,
-              error: status === 'error' ? (summary.reply || 'DSH 助手返回错误') : undefined,
+              error: effectiveStatus === 'error' ? (summary.reply || 'DSH 助手返回错误') : undefined,
             })
             return
           }
@@ -4535,11 +4854,12 @@ export function apply(ctx, rawConfig) {
             request_id: request.id,
             final: false,
             session_id: sessionId,
-            status,
+            status: effectiveStatus,
             // Running status keeps content empty so intermediate assistant text
             // lives in the process timeline instead of looking like a final answer.
-            reply: status === 'input-required' ? summary.reply : '',
-            pending_input: pending,
+            reply: effectiveStatus === 'input-required' ? summary.reply : '',
+            pending_input: effectivePending,
+            pending_questions: pendingQuestionSnapshots(sessionId),
             tool_calls: summary.toolCalls,
             after_seq: afterSeq !== undefined ? afterSeq : null,
             cursor,
@@ -4592,7 +4912,7 @@ export function apply(ctx, rawConfig) {
           sessionId = createdRes && createdRes.sessionId ? String(createdRes.sessionId) : ''
           if (!sessionId) throw new Error('sessionController.create 未返回 sessionId')
         }
-        if (active.has(request.id)) active.set(request.id, { sessionId })
+        if (active.has(request.id)) active.set(request.id, { ...(active.get(request.id) || {}), sessionId })
         await waitPendingCancel(sessionId)
         if (isRequestCancelled(requestId)) {
           cancelledRequests.delete(requestId)
@@ -5049,6 +5369,7 @@ export function apply(ctx, rawConfig) {
         }
       }
       markCancelledRequests(ids)
+      if (sid) rejectPendingQuestions(sid, '用户已停止任务，问题已取消')
       const run = (async () => {
         if (sid) {
           try {
@@ -5096,8 +5417,12 @@ export function apply(ctx, rawConfig) {
         const requests = Array.isArray(data && data.requests) ? data.requests : []
         for (const request of requests) {
           if (!request || !request.id || active.has(request.id)) continue
-          active.set(request.id, { sessionId: typeof request.session_id === 'string' ? request.session_id : '' })
-          const type = String(request.type || 'chat')
+          const requestType = String(request.type || 'chat')
+          active.set(request.id, {
+            sessionId: typeof request.session_id === 'string' ? request.session_id : '',
+            type: requestType,
+          })
+          const type = requestType
           const task =
             type === 'health'
               ? handleHealth(request)
@@ -5109,7 +5434,9 @@ export function apply(ctx, rawConfig) {
                     ? handleChat(request)
                     : type === 'cancel'
                       ? handleCancel(request)
-                      : handlePoll(request)
+                      : type === 'question_answer'
+                        ? handleQuestionAnswer(request)
+                        : handlePoll(request)
           Promise.resolve(task).finally(() => {
             active.delete(request.id)
           })

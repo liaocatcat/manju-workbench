@@ -108,6 +108,13 @@
 | `E_REVISION_CONFLICT`（409） | 项目 revision 已变化 | 重新读取项目/计划后再提交 |
 | `E_VALIDATION`（422） | 计划/参数/模型/内容分级校验失败 | 按 `errors[].message/fix` 修正，不要 force 硬错误 |
 
+## 10. 工坊内回答 `ask_user_question`
+
+- 当工坊 AI 助手/悬浮助手启动的 DSH 会话调用**阻塞式** `ask_user_question` 时，问题会显示为工坊内的回答卡片；支持单选、多选、补充回答、跳过与推荐项预选，approval / plan-review 只显示固定选项。提交后回合自动继续，无需切到 DSH 再点「我已处理，继续」。
+- 提交接口：`POST /api/assistant/questions/answer`，body 为 `{conversation_id?, question_id, answers: [{id, selected, custom?}]}`；会话状态接口新增 `pending_questions`。插件负责把答案交回正在等待的 DSH 回合；投递失败时卡片会恢复为待回答并显示错误。
+- 已回答卡片保留到下一轮用户消息；取消任务/新建会话会清除。仅覆盖 legacy blocking 提问；timed/continued 提问仍由 DSH 自己的界面/投影处理。其它 DSH 会话（不是工坊 AI 助手启动的）的提问仍由 DSH 原回答界面处理。
+- 兼容旧回合：修复前已经发出的旧提问无法追溯接管，需要在 DSH 中回答后点工坊的「我已处理，继续」，或停止后重新发送。
+
 ---
 
 *本页描述的是当前公开版实现；权限闸门以 `app/api/deps.py`、`tests/test_human_only_production.py` 与各路由声明为准。*

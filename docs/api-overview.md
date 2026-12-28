@@ -278,6 +278,7 @@
 | POST | `/api/assistant/sync` | 同步 DSH 会话历史。 |
 | POST | `/api/assistant/chat` | 发送消息（`message`、`conversation_id?`、`context?`、`knowledge_ids?`、`wait_ms?`、`model?`）；入队收件箱等待插件处理。 |
 | POST | `/api/assistant/poll` | 轮询当前回合（`conversation_id?`、`wait_ms?`、`force?`）。 |
+| POST | `/api/assistant/questions/answer` | 提交工坊内 `ask_user_question` 回答（`question_id`、`answers[]`）；校验后入队 `question_answer`，回合继续运行。 |
 | POST | `/api/assistant/cancel` | 取消当前回合。 |
 | POST | `/api/assistant/reset` | 新建会话（保留旧会话）。 |
 | GET | `/api/assistant/inbox` | 插件领取收件箱请求（内部桥）。 |

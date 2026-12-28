@@ -185,6 +185,23 @@ function createMockCtx(options = {}) {
   const services = options.services || {}
   const webServerEnabled = options.webServer === true
   const sessionControllerEnabled = options.sessionController === true
+  const eventListeners = new Map()
+  const addEventListener = (name, listener, listenerOptions) => {
+    const list = eventListeners.get(name) || []
+    if (listenerOptions === true || (listenerOptions && listenerOptions.prepend)) list.unshift(listener)
+    else list.push(listener)
+    eventListeners.set(name, list)
+    const dispose = () => {
+      const current = eventListeners.get(name)
+      if (!current) return false
+      const index = current.indexOf(listener)
+      if (index < 0) return false
+      current.splice(index, 1)
+      return true
+    }
+    disposers.push(dispose)
+    return dispose
+  }
   const ctx = {
     logger: { warn: (message) => warnings.push(String(message)), info: () => {}, debug: () => {} },
     tools: {
@@ -214,6 +231,9 @@ function createMockCtx(options = {}) {
         },
         get(serviceName) {
           return services[serviceName]
+        },
+        on(name, listener, listenerOptions) {
+          return addEventListener(name, listener, listenerOptions)
         },
       }
       if (wantsSkills) {
@@ -251,6 +271,25 @@ function createMockCtx(options = {}) {
     skills,
     routes,
     warnings,
+    /** Simulate a Cordis waterfall (listener order; prepend first). */
+    async waterfall(name, ...args) {
+      const callbacks = [...(eventListeners.get(name) || [])]
+      const inner = typeof args[args.length - 1] === 'function'
+        ? args.pop()
+        : () => Promise.reject(new Error(`no ${name} answerer`))
+      const dispatch = () => {
+        const callback = callbacks.shift()
+        if (!callback) return inner()
+        let called = false
+        const next = () => {
+          if (called) throw new Error('next() called multiple times')
+          called = true
+          return dispatch()
+        }
+        return callback(...args, next)
+      }
+      return dispatch()
+    },
     dispose() {
       for (const disposer of disposers.reverse()) {
         try {
@@ -3134,6 +3173,167 @@ async function testAssistantRecoveryBridge() {
   })
 }
 
+/* --------------------------------------------------- DSH bridge: questions */
+
+async function testAssistantQuestionBridge() {
+  console.log('\n[I] DSH 桥：工坊内回答 ask_user_question')
+
+  await test('工作台会话的阻塞提问被接住并保持回合存活，回答后继续到 final', async () => {
+    const { sc, calls } = createMockSessionController()
+    let questionDispatched = false
+    let questionSettled = false
+    let answerRequest = null
+    let answerServed = false
+    let chatServed = false
+    const results = []
+    const fallback = { count: 0 }
+    sc.wait = async (args) => {
+      calls.wait.push(args)
+      if (!questionDispatched) {
+        return { reason: 'timeout', state: { cursor: 1, running: true, pendingInput: [] }, output: { records: [] } }
+      }
+      if (!questionSettled) {
+        return {
+          reason: 'input-required',
+          state: { cursor: 1, running: true, pendingInput: ['question'] },
+          output: {
+            records: [
+              {
+                event: {
+                  type: 'assistant/message',
+                  seq: 1,
+                  data: { message: { role: 'assistant', content: [{ type: 'text', text: '需要你确认后才能继续' }] } },
+                },
+              },
+            ],
+          },
+        }
+      }
+      return {
+        reason: 'idle',
+        state: { cursor: 2, running: false, pendingInput: [] },
+        output: {
+          records: [
+            {
+              event: {
+                type: 'assistant/message',
+                seq: 2,
+                data: { message: { role: 'assistant', content: [{ type: 'text', text: '已收到回答，完成' }] } },
+              },
+            },
+          ],
+        },
+      }
+    }
+    await withStub(
+      {
+        'GET /api/assistant/inbox': () => {
+          if (!chatServed) {
+            chatServed = true
+            return {
+              ok: true,
+              data: {
+                requests: [
+                  { id: 'req-question', type: 'chat', conversation_id: 'conv-q', session_id: null, message: '做一个测试' },
+                ],
+              },
+            }
+          }
+          if (answerRequest && !answerServed) {
+            answerServed = true
+            return { ok: true, data: { requests: [answerRequest] } }
+          }
+          return { ok: true, data: { requests: [] } }
+        },
+        'POST /api/assistant/inbox/result': (req) => {
+          results.push(req.body)
+          return { ok: true, data: { accepted: true } }
+        },
+      },
+      async () => {
+        const mock = createPlugin({}, { sessionController: true, services: { sessionController: sc } })
+        const controller = new AbortController()
+        try {
+          await waitFor(() => calls.wait.length >= 1, 4000)
+          const questionPromise = mock.waterfall(
+            'user-questions/request',
+            {
+              agent: { id: 'agent-q', session: { id: 'sess-mock-1' } },
+              questions: [
+                {
+                  id: 'q-confirm',
+                  header: '确认',
+                  question: '继续吗？',
+                  options: [
+                    { label: '继续', description: '开始执行' },
+                    { label: '停止 (Recommended)', description: '先不执行' },
+                  ],
+                  multiSelect: false,
+                },
+              ],
+              signal: controller.signal,
+            },
+            async () => {
+              fallback.count += 1
+              throw new Error('managed question should not fall back to DSH Web')
+            },
+          )
+          questionDispatched = true
+          await waitFor(
+            () => results.some(
+              (r) => r && r.request_id === 'req-question'
+                && Array.isArray(r.pending_questions) && r.pending_questions.length === 1,
+            ),
+            4000,
+          )
+          const pending = results.find(
+            (r) => r && r.request_id === 'req-question'
+              && Array.isArray(r.pending_questions) && r.pending_questions.length === 1,
+          )
+          assertEqual(pending.status, 'input-required', '等待回答时回传 input-required')
+          assert(Array.isArray(pending.pending_input) && pending.pending_input.includes('question'), 'pending_input 标记 question')
+          const batch = pending.pending_questions[0]
+          assertEqual(batch.questions[0].question, '继续吗？', '问题正文传递')
+          assertEqual(batch.questions[0].options[1].label, '停止 (Recommended)', '选项原样传递')
+          assertEqual(fallback.count, 0, '工坊会话不调用 DSH Web 回退')
+
+          answerRequest = {
+            id: 'req-answer',
+            type: 'question_answer',
+            conversation_id: 'conv-q',
+            session_id: 'sess-mock-1',
+            question_id: batch.id,
+            answers: [{ id: 'q-confirm', selected: ['停止 (Recommended)'] }],
+          }
+          const answer = await questionPromise
+          questionSettled = true
+          assertEqual(answer.answers[0].id, 'q-confirm', '返回答案 id')
+          assertEqual(answer.answers[0].selected[0], '停止 (Recommended)', '返回所选选项')
+
+          await waitFor(
+            () => results.some(
+              (r) => r && r.request_id === 'req-answer'
+                && r.type === 'question_answer' && r.result && r.result.ok === true,
+            ),
+            4000,
+          )
+          await waitFor(
+            () => results.some((r) => r && r.request_id === 'req-question' && r.final === true),
+            5000,
+          )
+          const final = results.find((r) => r && r.request_id === 'req-question' && r.final === true)
+          assertEqual(final.status, 'idle', '回答后回合正常结束')
+          assertEqual(final.reply, '已收到回答，完成', '回答后最终回复回传')
+          assertEqual(final.pending_questions.length, 0, 'final 不再携带待回答问题')
+        } finally {
+          controller.abort()
+          mock.dispose()
+        }
+      },
+    )
+  })
+}
+
 /* --------------------------------------------------- DSH bridge: history */
 
 async function testAssistantHistoryBridge() {
@@ -3337,6 +3537,7 @@ await testRoutingAndSummaries()
 await testErrorsAndValidation()
 await testModelBridge()
 await testAssistantRecoveryBridge()
+await testAssistantQuestionBridge()
 await testAssistantHistoryBridge()
 
 let realInfo = null

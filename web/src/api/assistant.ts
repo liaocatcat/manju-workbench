@@ -48,6 +48,58 @@ export interface AssistantMessage {
   knowledge_refs?: AssistantKnowledgeRef[]
 }
 
+export interface AssistantQuestionOption {
+  label: string
+  description?: string
+}
+
+export interface AssistantQuestionIntent {
+  kind: 'plan-review' | 'approval' | string
+  approve?: string
+  reject?: string
+  remember?: { approve?: string; reject?: string }
+  subject?: { name?: string; icon?: string }
+  [key: string]: unknown
+}
+
+export interface AssistantQuestionItem {
+  id: string
+  question: string
+  header?: string
+  detail?: string
+  options?: AssistantQuestionOption[]
+  multiSelect?: boolean
+  intent?: AssistantQuestionIntent
+}
+
+export interface AssistantQuestionAnswerItem {
+  id: string
+  selected: string[]
+  custom?: string
+}
+
+export type AssistantQuestionStatus = 'pending' | 'continued' | 'answered' | 'expired' | 'cancelled'
+
+export interface AssistantPendingQuestion {
+  id: string
+  session_id?: string | null
+  call_id?: string | null
+  timed?: boolean
+  questions: AssistantQuestionItem[]
+  status: AssistantQuestionStatus
+  answers?: AssistantQuestionAnswerItem[]
+  created_at?: string | null
+  answered_at?: string | null
+  error?: string
+}
+
+/** 回答一批 ask_user_question（由插件转交给工坊内正在等待的 DSH 回合）。 */
+export interface AssistantQuestionAnswerRequest {
+  conversation_id?: string
+  question_id: string
+  answers: AssistantQuestionAnswerItem[]
+}
+
 /** 引用的技能/经验摘要（消息气泡 / 上下文栏展示用）。 */
 export interface AssistantKnowledgeRef {
   id: string
@@ -90,6 +142,8 @@ export interface AssistantStatus {
   /** 可选（新后端提供）：权威回合状态与待处理项 */
   status?: AssistantRunStatus
   pending_input?: string[]
+  /** 当前回合等待用户在工坊内回答的问题批次 */
+  pending_questions?: AssistantPendingQuestion[]
   error?: string | null
   updated_at?: string
   [key: string]: unknown
@@ -130,6 +184,7 @@ export interface AssistantMessagesResponse {
   /** 可选（新后端提供）：权威回合状态、待处理项与最近错误 */
   status?: AssistantRunStatus
   pending_input?: string[]
+  pending_questions?: AssistantPendingQuestion[]
   error?: string | null
   [key: string]: unknown
 }
@@ -215,6 +270,8 @@ export interface AssistantTurnResponse {
   error?: string
   /** input-required 时的待处理项（如 ['approval']） */
   pending_input?: string[]
+  /** 当前等待用户在工坊内回答的问题批次 */
+  pending_questions?: AssistantPendingQuestion[]
   /** 容错：部分实现可能随响应附带 running / dsh */
   running?: boolean
   dsh?: AssistantDshInfo
@@ -417,6 +474,17 @@ export async function pollAssistant(payload: AssistantPollRequest = {}): Promise
     method: 'POST',
     body: payload,
     timeoutMs: 60000,
+  })
+}
+
+/** 回答工坊内显示的 ask_user_question 批次；成功后返回最新回合状态。 */
+export async function answerAssistantQuestion(
+  payload: AssistantQuestionAnswerRequest,
+): Promise<AssistantTurnResponse> {
+  return apiRequest<AssistantTurnResponse>('/api/assistant/questions/answer', {
+    method: 'POST',
+    body: payload,
+    timeoutMs: 15000,
   })
 }
 

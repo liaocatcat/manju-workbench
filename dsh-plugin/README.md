@@ -18,6 +18,7 @@
 - **不假成功**：后端业务错误原样透传为 `{ok:false, code, message, fix?, details?}`；生成/成片/渲染是否成功以实际 job 状态与返回文件为准。
 - **两层确认**：业务确认 `confirm:true`（>3 段、覆盖成片等）与 AI 执行授权 `ai_confirm:true`（用户明确“确认授权 AI 执行”）严格分开，详见「AI 确认闸门」。
 - **工坊 AI 助手桥接**：工坊内的「AI 助手 / 悬浮助手」通过本插件驱动 DSH 会话，可调用同一套 `mw_*` 工具；插件在 hello 心跳里上报 DSH 模型目录与默认模型，支持在工坊侧切换助手模型。
+- **工坊内回答提问**：工坊 AI 助手启动的 DSH 会话调用阻塞式 `ask_user_question` 时，插件把问题发布到工坊回答卡片，用户提交后把答案交回 DSH 并保持回合继续；其它 DSH 会话的提问仍由 DSH 原回答界面处理。
 
 ### 公开 starter 与仓库边界
 
@@ -367,7 +368,7 @@ node test/mock-ctx.test.mjs --report test/run.json   # 可选：把结果写入�
 | `MANJU_WB_URL` | `http://127.0.0.1:8780` | `--real` 冒烟与 mock 插件配置使用的工坊地址 |
 | `MANJU_WB_DIR` | 仓库根目录（`..`） | 仅用于 mock 的 `workspacePath` 展示值；不要求目录存在 |
 
-- **mock 测试**完全离线，覆盖：包清单/静态约束、60 工具注册与 schema、技能注册、每个工具的 method/path/query/body 映射、精简/`full:true`、错误映射（409/422/404/401/500/非 JSON/网络/超时/取消）、参数校验与确认守卫、`ai_confirm` 请求头、DSH 桥（模型目录/切换、实时过程、取消后继续、DSH 历史与会话列表）。
+- **mock 测试**完全离线，覆盖：包清单/静态约束、60 工具注册与 schema、技能注册、每个工具的 method/path/query/body 映射、精简/`full:true`、错误映射（409/422/404/401/500/非 JSON/网络/超时/取消）、参数校验与确认守卫、`ai_confirm` 请求头、DSH 桥（模型目录/切换、实时过程、取消后继续、DSH 历史与会话列表、工坊内回答阻塞式提问）。
 - **`--real` 只读**：`mw_status`、`mw_doctor`、`mw_styles_list`、`mw_recipes_list`、`mw_templates_list`、`mw_models_list`、现有项目只读、`mw_plan_preview`、`mw_queue`、`mw_jobs_list`、工作流只读、创作工作台只读、`mw_finish_status`；不会导入/生成/编辑/渲染/写文档。**公开测试脚本不包含创建 smoke 项目或 `--create` 选项**——需要写操作时请在 8780 页面或通过显式工具调用自行验证。
 - 8780 不可达时，`--real` 会打印跳过信息并以 0 退出（不会把“未启动工坊”误报为测试失败）。
 
@@ -431,7 +432,7 @@ pwsh -File .\install.ps1 -Mode Rollback -BackupPath "<profile>\.bak-dsh-manju-<�
 
 ## 12. 版本记录
 
-- **0.2.0**：新增 13 个工作流工具、`mw_api_request` 通用兜底、16 个创作工作台工具（工具总数 30 → 44 → 60）；新增 AI 授权确认（`409 E_AI_CONFIRM_REQUIRED` + `ai_confirm`）、工坊 AI 助手桥接（模型目录/切换、实时过程、中断恢复、DSH 历史同步）；公开版脱敏：移除私有路径/品牌/示例与内部验证记录，`assistantModel` 默认改为跟随 DSH 默认模型。
+- **0.2.0**：新增 13 个工作流工具、`mw_api_request` 通用兜底、16 个创作工作台工具（工具总数 30 → 44 → 60）；新增 AI 授权确认（`409 E_AI_CONFIRM_REQUIRED` + `ai_confirm`）、工坊 AI 助手桥接（模型目录/切换、实时过程、中断恢复、DSH 历史同步、工坊内回答阻塞式 `ask_user_question`）；公开版脱敏：移除私有路径/品牌/示例与内部验证记录，`assistantModel` 默认改为跟随 DSH 默认模型。
 - **0.1.0**：首个 Host-only 工具桥版本（30 个 `mw_*` 工具 + `manju-workbench` 技能）。
 
 ---

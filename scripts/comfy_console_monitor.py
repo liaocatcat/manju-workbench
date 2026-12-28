@@ -122,6 +122,13 @@ def discover_comfy_pid(port: int) -> int | None:
             encoding=locale.getpreferredencoding(False) or "utf-8",
             errors="ignore",
             timeout=3,
+            stdin=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            # The monitor runs as pythonw (no console).  Without this flag
+            # every netstat child creates its own visible console window; when
+            # ComfyUI is offline this runs every DISCOVER_SECONDS and flashes
+            # windows non-stop.
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
     except Exception:  # noqa: BLE001
         return None

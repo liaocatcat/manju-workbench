@@ -221,7 +221,7 @@ manju-workbench/
 - 插件 `dsh-plugin/`：Host-only、零 npm 依赖（Node 内置 `fetch`/`fs`/`AbortSignal`）；`lib/index.js` 注册 60 个 `mw_*` 工具、运行时技能 `manju-workbench`、`webServer` 桥路由 `/manju-workbench/api/*`、以及向工坊的 10s 心跳与 1s 收件箱轮询。
 - 工坊侧 `dsh_bridge.py` + `routes_assistant.py`：
   - 插件向 `POST /api/integrations/dsh/hello` 上报 origin、route、版本、模型目录；工坊据此判断 DSH 在线（心跳新鲜度）。
-  - 工坊把助手回合写入收件箱（`settings` 表 `assistant_inbox`）；插件轮询 `GET /api/assistant/inbox` 领取，按类型处理 `chat` / `health` / `dsh_history` / `dsh_sessions` / `cancel` / `poll`，通过 `POST /api/assistant/inbox/progress` 回传过程、`POST /api/assistant/inbox/result` 回传最终结果。
+  - 工坊把助手回合写入收件箱（`settings` 表 `assistant_inbox`）；插件轮询 `GET /api/assistant/inbox` 领取，按类型处理 `chat` / `health` / `dsh_history` / `dsh_sessions` / `cancel` / `poll` / `question_answer`，通过 `POST /api/assistant/inbox/progress` 回传过程、`POST /api/assistant/inbox/result` 回传最终结果。
   - 助手会话保存在 `settings`（最多 50 个会话、240 条消息）；支持多会话、模型选择（`assistant_model`）、知识引用（`knowledge_ids` → `context.knowledge`，单条/总量截断）、实时过程（thinking/tool/text）、DSH 历史同步/导入。
   - `POST /api/health/check` 做程序性双向探针（不调用 AI、不创建会话）；`GET /api/comfyui/logs`（如保留）提供 ComfyUI 控制台/错误供助手诊断。
 - 更完整的安装、配置、工具与排障见 [`dsh-plugin.md`](dsh-plugin.md) 与 [`dsh-plugin/README.md`](../dsh-plugin/README.md)。

@@ -22,6 +22,7 @@ import {
   type AssistantKnowledgeRef,
   type AssistantMessage,
   type AssistantMessagesResponse,
+  type AssistantPendingQuestion,
   type AssistantProcessItem,
   type AssistantRunStatus,
   type AssistantStatus,
@@ -40,6 +41,7 @@ import { Icon, type IconName } from '../components/ui/Icon'
 import { AssistantModelSelect, useAssistantModels } from '../components/AssistantModelPicker'
 import { BatchBar } from '../components/BatchBar'
 import { KNOWLEDGE_REF_MAX, KnowledgePicker, KnowledgeRefChips } from '../components/KnowledgePicker'
+import { PendingQuestions } from '../components/PendingQuestions'
 import '../styles/assistant.css'
 
 /* ------------------------------------------------------------------ 常量 */
@@ -1157,6 +1159,7 @@ export function AssistantPage(): JSX.Element {
   const [historyBusy, setHistoryBusy] = useState(false)
   const [runStatus, setRunStatus] = useState<AssistantRunStatus>('idle')
   const [pendingInput, setPendingInput] = useState<string[]>([])
+  const [pendingQuestions, setPendingQuestions] = useState<AssistantPendingQuestion[]>([])
   const [turnError, setTurnError] = useState<string | null>(null)
   const [input, setInput] = useState('')
   const [pendingUser, setPendingUser] = useState<{ content: string; ts: string; refs?: AssistantKnowledgeRef[] } | null>(null)
@@ -1349,9 +1352,12 @@ export function AssistantPage(): JSX.Element {
   const canRetry = !sending && !backendBusy && dshReady && !loading && !resetting
   const canSend = !loading && !sending && !backendBusy && !resetting && dshReady && input.trim().length > 0
 
+  const inlineQuestionActive = pendingQuestions.some(
+    (batch) => batch.status === 'pending' || batch.status === 'continued',
+  )
   const showLoadErrorBanner = !loading && Boolean(loadError)
   const showOfflineBanner = !loading && !dshReady && (!loadError || Boolean(dsh))
-  const showInputBanner = !loading && runStatus === 'input-required'
+  const showInputBanner = !loading && runStatus === 'input-required' && !inlineQuestionActive
   const showPollBanner = !loading && Boolean(pollError)
   const hasBanners = showLoadErrorBanner || showOfflineBanner || showInputBanner || showPollBanner || showTurnError || Boolean(sendError)
 
@@ -1359,11 +1365,13 @@ export function AssistantPage(): JSX.Element {
     ? '正在连接 AI 助手…'
     : !dshReady
       ? 'DSH 未连接：请先启动 DSH 并点击「刷新连接」；仍可先输入草稿'
-      : runStatus === 'input-required'
-        ? '请先在 DSH 中完成审批 / 回答，再点上方「我已处理，继续」…'
-        : activeRunning
-          ? '助手执行中… 可继续输入下一条，完成后发送'
-          : '描述你想让助手分析什么，例如：只读检查当前项目还缺什么…'
+      : inlineQuestionActive
+        ? '请先回答上方的问题；提交后助手会自动继续'
+        : runStatus === 'input-required'
+          ? '请先在 DSH 中完成审批 / 回答，再点上方「我已处理，继续」…'
+          : activeRunning
+            ? '助手执行中… 可继续输入下一条，完成后发送'
+            : '描述你想让助手分析什么，例如：只读检查当前项目还缺什么…'
 
   const dshBadge =
     loading && !dsh ? (
@@ -1405,6 +1413,11 @@ export function AssistantPage(): JSX.Element {
       ? res.pending_input.filter((x): x is string => typeof x === 'string')
       : []
     setPendingInput(nextPending)
+    if (Array.isArray(res.pending_questions)) {
+      setPendingQuestions(res.pending_questions)
+    } else if (status === 'idle' || status === 'error') {
+      setPendingQuestions([])
+    }
     setTurnError(status === 'error' ? res.error?.trim() || '助手执行失败，未返回具体原因' : null)
     setPollError(null)
   }, [])
@@ -1449,6 +1462,7 @@ export function AssistantPage(): JSX.Element {
         }
         let snapshotStatus: AssistantRunStatus = 'idle'
         let snapshotPending: string[] = []
+        let snapshotQuestions: AssistantPendingQuestion[] = []
         let snapshotError: string | null = null
         if (msg) {
           if (msg.dsh) setDsh(msg.dsh)
@@ -1473,6 +1487,11 @@ export function AssistantPage(): JSX.Element {
             : Array.isArray(st?.pending_input)
               ? st.pending_input
               : []
+          snapshotQuestions = Array.isArray(msg.pending_questions)
+            ? msg.pending_questions
+            : Array.isArray(st?.pending_questions)
+              ? st.pending_questions
+              : []
           snapshotError =
             (typeof msg.error === 'string' && msg.error.trim()) ||
             (typeof st?.error === 'string' && st.error.trim()) ||
@@ -1491,10 +1510,12 @@ export function AssistantPage(): JSX.Element {
           snapshotPending = Array.isArray(st.pending_input)
             ? st.pending_input.filter((x): x is string => typeof x === 'string')
             : []
+          snapshotQuestions = Array.isArray(st.pending_questions) ? st.pending_questions : []
           snapshotError = (typeof st.error === 'string' && st.error.trim()) || null
         }
         setRunStatus(snapshotStatus)
         setPendingInput(snapshotPending)
+        setPendingQuestions(snapshotQuestions)
         setTurnError(snapshotStatus === 'error' ? snapshotError || '助手执行失败，未返回具体原因' : null)
         if (!msg && msgRes.status === 'rejected') setLoadError(toApiError(msgRes.reason))
         if (snapshotStatus === 'running') {
@@ -2419,7 +2440,7 @@ export function AssistantPage(): JSX.Element {
                     retryDisabled={!canRetry}
                     onCancel={activeRunning ? cancelNow : undefined}
                     cancelling={cancelling}
-                    waitingInput={runStatus === 'input-required'}
+                    waitingInput={runStatus === 'input-required' && !inlineQuestionActive}
                     defaultProcessOpen={i === messages.length - 1}
                   />
                 ))}
@@ -2485,6 +2506,14 @@ export function AssistantPage(): JSX.Element {
             </button>
           ) : null}
         </div>
+
+        <PendingQuestions
+          batches={pendingQuestions}
+          conversationId={conversationId}
+          disabled={!dshReady || loading}
+          onTurn={applyTurn}
+          onError={(message) => toast('提交回答失败', { tone: 'danger', detail: message })}
+        />
 
         {/* 可操作提示条（离线 / 审批 / 轮询中断 / 发送失败） */}
         {hasBanners ? (
@@ -2685,9 +2714,11 @@ export function AssistantPage(): JSX.Element {
                 title={
                   !dshReady
                     ? 'DSH 未连接，无法发送'
-                    : runStatus === 'input-required'
-                      ? '等待 DSH 审批 / 回答中，请先处理或停止任务'
-                      : backendBusy
+                    : inlineQuestionActive
+                      ? '请先回答上方问题，提交后助手会自动继续'
+                      : runStatus === 'input-required'
+                        ? '等待 DSH 审批 / 回答中，请先处理或停止任务'
+                        : backendBusy
                         ? '助手执行中，请稍候或先停止'
                         : input.trim()
                           ? '发送消息（Enter）'
@@ -2704,9 +2735,11 @@ export function AssistantPage(): JSX.Element {
       <div className="visually-hidden" role="status" aria-live="polite">
         {loading
           ? '正在连接 AI 助手'
-          : runStatus === 'input-required'
-            ? '需要到 DSH 中审批或回答'
-            : activeRunning
+          : inlineQuestionActive
+            ? '助手正在等待你在工坊内回答问题'
+            : runStatus === 'input-required'
+              ? '需要到 DSH 中审批或回答'
+              : activeRunning
               ? '助手正在执行'
               : sending
                 ? '正在发送消息'

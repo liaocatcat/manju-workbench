@@ -2,6 +2,17 @@
 
 本项目从内部开发版整理为公开精简版；公开仓库从 **v0.1.0（2026-12-28）** 开始记录。格式参考 Keep a Changelog。
 
+## [Unreleased] - 2026-12-28
+
+### Added
+
+- **工坊内回答 `ask_user_question`**：DSH 回合中的阻塞式提问会进入工坊 AI 助手 / 悬浮助手的回答卡片（单选、多选、补充回答、跳过、推荐项预选；approval / plan-review 仅显示固定选项）。提交后回合自动继续；已回答记录保留到下一轮用户消息。新增 `POST /api/assistant/questions/answer` 与会话字段 `pending_questions`；timed/continued 提问及非工坊会话仍由 DSH 原 UI 处理。
+- 新增后端测试 `tests/test_assistant_questions.py`（3 项）和插件 mock 的阻塞提问桥接用例。
+
+### Fixed
+
+- ComfyUI 控制台监控在 8188 离线时会每 4 秒调用一次 `netstat`；由于以 pythonw 运行且未隐藏子进程窗口，会出现连续控制台弹窗。已为 `netstat` 调用增加 `CREATE_NO_WINDOW` 并重定向标准流。
+
 ## [0.1.0] - 2026-12-28
 
 ### 公开版首次发布

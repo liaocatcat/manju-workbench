@@ -28,7 +28,7 @@ import httpx
 from app.config import Settings
 from app.core.ids import new_id, now_iso
 from app.db.conn import connect
-from app.errors import ManjuError
+from app.errors import ManjuError, ValidationError
 
 TZ = timezone(timedelta(hours=8))
 DEFAULT_DSH_ORIGIN = "http://127.0.0.1:50747"
@@ -43,6 +43,11 @@ MAX_CONVERSATIONS = 50
 MAX_MESSAGES = 240
 MAX_MESSAGE_CHARS = 20000
 MAX_MODELS = 300
+MAX_QUESTION_BATCHES = 12
+MAX_QUESTIONS_PER_BATCH = 20
+MAX_QUESTION_OPTIONS = 40
+QUESTION_ACTIVE_STATUSES = ("pending", "continued")
+QUESTION_STATUSES = ("pending", "continued", "answered", "expired", "cancelled")
 HELLO_FRESH_SECONDS = 45
 CLAIM_TIMEOUT_SECONDS = 120
 # A claimed chat/poll request is kept alive by plugin heartbeats (running/progress
@@ -397,6 +402,7 @@ def empty_conversation(cid: str | None = None, title: str | None = None) -> dict
         "running": False,
         "active_request_id": None,
         "pending_input": [],
+        "pending_questions": [],
         "created_at": now,
         "updated_at": now,
     }
@@ -411,6 +417,297 @@ def _title_from_messages(messages: list[dict]) -> str:
     return "新对话"
 
 
+def _clean_question_intent(raw: Any) -> dict | None:
+    if not isinstance(raw, dict):
+        return None
+    kind = _clean_text(raw.get("kind"), 40)
+    if kind not in ("plan-review", "approval"):
+        return None
+    out: dict[str, Any] = {"kind": kind}
+    for key in ("approve", "reject"):
+        value = _clean_text(raw.get(key), 300)
+        if value:
+            out[key] = value
+    remember = raw.get("remember")
+    if isinstance(remember, dict):
+        rem: dict[str, str] = {}
+        for key in ("approve", "reject"):
+            value = _clean_text(remember.get(key), 300)
+            if value:
+                rem[key] = value
+        if rem:
+            out["remember"] = rem
+    subject = raw.get("subject")
+    if isinstance(subject, dict):
+        sub: dict[str, str] = {}
+        name = _clean_text(subject.get("name"), 300)
+        if name:
+            sub["name"] = name
+        icon = _clean_text(subject.get("icon"), 2000)
+        if icon:
+            sub["icon"] = icon
+        if sub:
+            out["subject"] = sub
+    return out
+
+
+def _clean_question_item(raw: Any, index: int) -> dict | None:
+    if not isinstance(raw, dict):
+        return None
+    qid = _clean_text(raw.get("id"), 120) or f"q{index + 1}"
+    text = _clean_text(raw.get("question"), 8000)
+    if not text:
+        return None
+    out: dict[str, Any] = {"id": qid, "question": text}
+    for key, limit in (("header", 300), ("detail", 16000)):
+        value = _clean_text(raw.get(key), limit)
+        if value:
+            out[key] = value
+    raw_options = raw.get("options")
+    if isinstance(raw_options, list):
+        options: list[dict] = []
+        seen_labels: set[str] = set()
+        for option in raw_options[:MAX_QUESTION_OPTIONS]:
+            if not isinstance(option, dict):
+                continue
+            label = _clean_text(option.get("label"), 500)
+            if not label or label in seen_labels:
+                continue
+            seen_labels.add(label)
+            item: dict[str, Any] = {"label": label}
+            desc = _clean_text(option.get("description"), 2000)
+            if desc:
+                item["description"] = desc
+            options.append(item)
+        if options:
+            out["options"] = options
+    out["multiSelect"] = bool(raw.get("multiSelect") or raw.get("multi_select"))
+    intent = _clean_question_intent(raw.get("intent"))
+    if intent:
+        out["intent"] = intent
+    return out
+
+
+def _clean_stored_answers(raw: Any) -> list[dict] | None:
+    if not isinstance(raw, list):
+        return None
+    out: list[dict] = []
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        qid = _clean_text(item.get("id"), 120)
+        if not qid:
+            continue
+        selected_raw = item.get("selected")
+        selected = [str(x) for x in selected_raw if isinstance(x, str)][:MAX_QUESTION_OPTIONS] if isinstance(selected_raw, list) else []
+        entry: dict[str, Any] = {"id": qid, "selected": selected}
+        custom = _clean_text(item.get("custom"), 16000)
+        if custom:
+            entry["custom"] = custom
+        out.append(entry)
+    return out or None
+
+
+def _clean_question_batch(raw: Any, fallback_id: str) -> dict | None:
+    if not isinstance(raw, dict):
+        return None
+    qid = _clean_text(raw.get("id"), 160) or fallback_id
+    raw_questions = raw.get("questions")
+    if not isinstance(raw_questions, list):
+        return None
+    questions: list[dict] = []
+    seen_ids: set[str] = set()
+    for index, item in enumerate(raw_questions[:MAX_QUESTIONS_PER_BATCH]):
+        question = _clean_question_item(item, index)
+        if question is None or question["id"] in seen_ids:
+            continue
+        seen_ids.add(question["id"])
+        questions.append(question)
+    if not questions:
+        return None
+    status = str(raw.get("status") or "pending").strip().lower()
+    answers = _clean_stored_answers(raw.get("answers"))
+    if status not in QUESTION_STATUSES:
+        status = "answered" if answers else "pending"
+    if status == "answered" and not answers:
+        status = "pending"
+    out: dict[str, Any] = {
+        "id": qid,
+        "session_id": _clean_text(raw.get("session_id"), 200) or None,
+        "call_id": _clean_text(raw.get("call_id"), 200) or None,
+        "timed": bool(raw.get("timed")),
+        "questions": questions,
+        "status": status,
+        "created_at": raw.get("created_at") if isinstance(raw.get("created_at"), str) else None,
+    }
+    if answers:
+        out["answers"] = answers
+    answered_at = raw.get("answered_at")
+    if isinstance(answered_at, str) and answered_at:
+        out["answered_at"] = answered_at
+    error = _clean_text(raw.get("error"), 1000)
+    if error:
+        out["error"] = error
+    return out
+
+
+def clean_question_batches(raw: Any) -> list[dict]:
+    if not isinstance(raw, list):
+        return []
+    out: list[dict] = []
+    seen: set[str] = set()
+    for index, item in enumerate(raw[:MAX_QUESTION_BATCHES]):
+        batch = _clean_question_batch(item, f"q_{index + 1}")
+        if batch is None or batch["id"] in seen:
+            continue
+        seen.add(batch["id"])
+        out.append(batch)
+    return out
+
+
+def merge_question_batches(existing: list[dict], incoming: list[dict]) -> list[dict]:
+    """Merge plugin snapshots without losing an already submitted answer.
+
+    The plugin may still report a batch as pending for a second after the user
+    submits through the workbench.  Once an answer is stored here, a pending
+    plugin snapshot must not make the card editable again.  A batch that is
+    absent from a fresh plugin snapshot is expired unless it was already
+    answered.
+    """
+    existing_by_id = {str(item.get("id")): item for item in existing if isinstance(item, dict)}
+    incoming_by_id = {str(item.get("id")): item for item in incoming if isinstance(item, dict)}
+    merged: list[dict] = []
+    handled: set[str] = set()
+    for old in existing:
+        if not isinstance(old, dict):
+            continue
+        qid = str(old.get("id") or "")
+        new = incoming_by_id.get(qid)
+        if new is None:
+            if qid in handled:
+                continue
+            handled.add(qid)
+            if old.get("status") == "answered":
+                merged.append(old)
+            elif old.get("status") in ("pending", "continued"):
+                expired = dict(old)
+                expired["status"] = "expired"
+                merged.append(expired)
+            else:
+                merged.append(old)
+            continue
+        if qid in handled:
+            continue
+        handled.add(qid)
+        old_status = old.get("status")
+        new_status = new.get("status")
+        if old_status == "answered":
+            # Never let an in-flight plugin snapshot undo a submitted answer.
+            merged.append(old)
+            continue
+        if old_status == "cancelled":
+            merged.append(old)
+            continue
+        if old_status == "expired" and new_status in QUESTION_ACTIVE_STATUSES:
+            merged.append(new)
+            continue
+        merged.append(new)
+    for new in incoming:
+        if not isinstance(new, dict):
+            continue
+        qid = str(new.get("id") or "")
+        if qid in handled or qid in existing_by_id:
+            continue
+        handled.add(qid)
+        merged.append(new)
+    if len(merged) > MAX_QUESTION_BATCHES:
+        # Keep all live/answered cards; expired/cancelled history is the first
+        # to go when the list grows.
+        important = [b for b in merged if b.get("status") in ("pending", "continued", "answered")]
+        history = [b for b in merged if b.get("status") not in ("pending", "continued", "answered")]
+        room = max(0, MAX_QUESTION_BATCHES - len(important))
+        merged = important + (history[-room:] if room else [])
+        merged.sort(key=lambda b: str(b.get("created_at") or ""))
+    return merged
+
+
+def _answer_validation_error(message: str) -> None:
+    raise ValidationError(
+        message,
+        errors=[{"code": "E_VALIDATION", "message": message}],
+    )
+
+
+def normalize_question_answers(raw: Any, questions: list[dict]) -> list[dict]:
+    """Validate one complete answer batch from a workbench question card."""
+    if not isinstance(raw, list):
+        _answer_validation_error("answers 必须是数组")
+    by_id: dict[str, dict] = {}
+    for item in raw:
+        if not isinstance(item, dict):
+            _answer_validation_error("answers 每项必须是对象")
+        qid = str(item.get("id") or "").strip()
+        if not qid:
+            _answer_validation_error("answers 每项必须带 id")
+        if qid in by_id:
+            _answer_validation_error(f"问题 {qid} 的回答重复")
+        by_id[qid] = item
+    known = {str(q.get("id")) for q in questions}
+    unknown = [qid for qid in by_id if qid not in known]
+    if unknown:
+        _answer_validation_error(f"回答包含未知问题：{', '.join(unknown)}")
+    out: list[dict] = []
+    for question in questions:
+        qid = str(question.get("id"))
+        item = by_id.get(qid)
+        if item is None:
+            _answer_validation_error(f"缺少问题 {qid} 的回答")
+        options = question.get("options") if isinstance(question.get("options"), list) else []
+        allowed = {str(o.get("label")) for o in options if isinstance(o, dict)}
+        selected_raw = item.get("selected")
+        if selected_raw is None:
+            selected_raw = []
+        if not isinstance(selected_raw, list):
+            _answer_validation_error(f"问题 {qid} 的 selected 必须是数组")
+        selected: list[str] = []
+        for label in selected_raw:
+            if not isinstance(label, str):
+                _answer_validation_error(f"问题 {qid} 的选项必须是字符串")
+            if label not in allowed:
+                _answer_validation_error(f"问题 {qid} 选择了不存在的选项：{label}")
+            if label not in selected:
+                selected.append(label)
+        custom_raw = item.get("custom")
+        if custom_raw is not None and not isinstance(custom_raw, str):
+            _answer_validation_error(f"问题 {qid} 的 custom 必须是字符串")
+        custom = custom_raw.strip() if isinstance(custom_raw, str) else ""
+        multi = bool(question.get("multiSelect"))
+        if not multi and custom:
+            # Match the DSH client: custom text replaces a single-select choice.
+            selected = []
+        if not multi and len(selected) > 1:
+            _answer_validation_error(f"问题 {qid} 只能选择一个选项")
+        intent = question.get("intent") if isinstance(question.get("intent"), dict) else {}
+        if intent.get("kind") in ("approval", "plan-review"):
+            if custom:
+                _answer_validation_error(f"问题 {qid} 是固定决策，不能使用自由文本")
+            if len(selected) != 1:
+                _answer_validation_error(f"问题 {qid} 需要选择一个选项")
+        entry: dict[str, Any] = {"id": qid, "selected": selected}
+        if custom:
+            entry["custom"] = custom
+        out.append(entry)
+    return out
+
+
+def _visible_question_batches(conv: dict) -> list[dict]:
+    batches = conv.get("pending_questions") or []
+    return [
+        batch for batch in batches
+        if isinstance(batch, dict) and batch.get("status") in ("pending", "continued", "answered")
+    ]
+
+
 def _conversation_from_raw(raw: dict, fallback_id: str | None = None) -> dict:
     conv = empty_conversation(
         cid=str(raw.get("id") or fallback_id or new_id("conv")),
@@ -422,6 +719,7 @@ def _conversation_from_raw(raw: dict, fallback_id: str | None = None) -> dict:
     conv["active_request_id"] = raw.get("active_request_id") if isinstance(raw.get("active_request_id"), str) else None
     pending = raw.get("pending_input")
     conv["pending_input"] = [str(x) for x in pending] if isinstance(pending, list) else []
+    conv["pending_questions"] = clean_question_batches(raw.get("pending_questions"))
     msgs = raw.get("messages")
     conv["messages"] = [m for m in msgs if isinstance(m, dict)] if isinstance(msgs, list) else []
     if len(conv["messages"]) > MAX_MESSAGES:
@@ -760,6 +1058,9 @@ def apply_plugin_result(conv: dict, result: dict) -> dict:
     pending = result.get("pending_input") if isinstance(result.get("pending_input"), list) else []
     pending = [str(x) for x in pending]
     conv["pending_input"] = pending
+    if isinstance(result.get("pending_questions"), list):
+        incoming_questions = clean_question_batches(result.get("pending_questions"))
+        conv["pending_questions"] = merge_question_batches(conv.get("pending_questions") or [], incoming_questions)
     placeholder = _assistant_placeholder(conv)
     target = placeholder
     if target is not None:
@@ -789,7 +1090,14 @@ def apply_plugin_result(conv: dict, result: dict) -> dict:
             messages.append(target)
         conv["running"] = True
     elif status == "input-required":
-        text = reply or ("等待你在 DSH 中处理：" + ", ".join(pending) if pending else "等待你在 DSH 中处理")
+        active_questions = [b for b in conv.get("pending_questions") or [] if b.get("status") in QUESTION_ACTIVE_STATUSES]
+        question_count = sum(len(b.get("questions") or []) for b in active_questions)
+        default_text = (
+            f"等待你在工坊回答 {question_count} 个问题…"
+            if question_count
+            else ("等待你在 DSH 中处理：" + ", ".join(pending) if pending else "等待你在 DSH 中处理")
+        )
+        text = reply or default_text
         if placeholder is not None:
             placeholder["content"] = text
             placeholder["status"] = "running"
@@ -825,6 +1133,10 @@ def apply_plugin_result(conv: dict, result: dict) -> dict:
             finalize_message_process(target, "done", keep_tool_running=True)
         elif result.get("final") is True:
             finalize_message_process(target, "done")
+    if status in ("idle", "error"):
+        for batch in conv.get("pending_questions") or []:
+            if isinstance(batch, dict) and batch.get("status") in QUESTION_ACTIVE_STATUSES:
+                batch["status"] = "expired"
     return {
         "session_id": conv.get("session_id"),
         "messages": conv.get("messages", []),
@@ -832,6 +1144,7 @@ def apply_plugin_result(conv: dict, result: dict) -> dict:
         "status": status,
         "reply": reply,
         "pending_input": pending,
+        "pending_questions": _visible_question_batches(conv),
         "tool_calls": result.get("tool_calls") if isinstance(result.get("tool_calls"), list) else [],
         "after_seq": conv.get("after_seq"),
     }

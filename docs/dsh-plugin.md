@@ -156,6 +156,7 @@ powershell -File .\install.ps1 -Mode Backup
    - `health`：程序性探针回执（不创建会话、不调模型），用于设置页/助手页/`mw_status self_check`。
    - `dsh_history` / `dsh_sessions`：读取/列出 DSH 会话历史，供工坊同步/导入。
    - `cancel` / `poll`：取消或查询回合。
+   - `question_answer`：把工坊回答卡片提交的答案交回正在等待的阻塞式 `ask_user_question`；插件只认领工坊启动会话的阻塞式提问，等待期间保持回合存活，其它会话及 timed 提问仍交给 DSH 原 UI。
 3. **模型切换**：工坊 `PUT /api/assistant/model` 保存选择；下一条消息带入 `model`，插件调用 `sessionController.selectModel`；`DELETE` 恢复跟随默认。
 4. **知识引用**：工坊在 `context.knowledge` 中注入被引用的技能/经验正文；插件把 `context` 序列化进助手提示。
 5. **过程展示**：`process`（thinking / tool / text 步骤）随进度合并，完成后保留在消息中；前端可折叠/展开。
