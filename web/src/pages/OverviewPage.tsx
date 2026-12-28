@@ -46,7 +46,7 @@ import {
   findRecipe,
   scopeLabel,
 } from '../lib/planEngine'
-import { ACTIVE_JOB_STATUSES, jobErrorText, jobProgressLabel, jobStageLabel, segmentRuntime, useProjectJobs } from '../lib/jobs'
+import { ACTIVE_JOB_STATUSES, jobErrorText, jobProgressLabel, jobStageLabel, segmentRuntime, useNewFinishedJobRefresh, useProjectJobs } from '../lib/jobs'
 import {
   cls,
   completionClock,
@@ -245,6 +245,8 @@ export function OverviewPage(): JSX.Element {
   useEffect(() => {
     void load({ full: true })
   }, [load])
+
+  useNewFinishedJobRefresh(jobs, load)
 
   /* 实时事件：SSE /api/events（query token；断线由浏览器自动重连）；?sse=0 可关闭（调试/截图） */
   useEffect(() => {

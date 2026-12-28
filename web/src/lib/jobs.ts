@@ -111,9 +111,12 @@ export interface UseProjectJobsResult {
   refresh: () => Promise<void>
 }
 
-/** 轮询项目任务：有 queued/running 任务时 2.5s 刷新一次；否则静默。 */
-export function useProjectJobs(pid: string | null, opts: { pollMs?: number; limit?: number } = {}): UseProjectJobsResult {
-  const { pollMs = 2500, limit = 150 } = opts
+/** 轮询项目任务：有 queued/running 任务时按 pollMs 刷新，空闲时也按 idlePollMs 低频刷新，才能发现由 AI 助手/其它页面启动的后台任务。 */
+export function useProjectJobs(
+  pid: string | null,
+  opts: { pollMs?: number; idlePollMs?: number; limit?: number } = {},
+): UseProjectJobsResult {
+  const { pollMs = 2500, idlePollMs = 5000, limit = 150 } = opts
   const [jobs, setJobs] = useState<Job[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<ApiError | null>(null)
@@ -152,14 +155,49 @@ export function useProjectJobs(pid: string | null, opts: { pollMs?: number; limi
   const activeCount = useMemo(() => jobs.filter(isActiveJob).length, [jobs])
 
   useEffect(() => {
-    if (activeCount <= 0) return
+    if (!pid) return
+    // Idle polling is deliberate: a job may be enqueued by the workbench AI
+    // assistant, another browser tab, or a batch operation started elsewhere.
+    // Without an idle refresh this page would never learn about it and the
+    // generated content would only appear after a manual page reload.
+    const intervalMs = activeCount > 0 ? pollMs : idlePollMs
     const t = window.setInterval(() => {
       if (document.visibilityState === 'visible') void refresh()
-    }, pollMs)
+    }, intervalMs)
     return () => window.clearInterval(t)
-  }, [activeCount, pollMs, refresh])
+  }, [pid, activeCount, pollMs, idlePollMs, refresh])
+
+  useEffect(() => {
+    // Coming back to a background tab should not wait for the next idle tick.
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void refresh()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [refresh])
 
   return { jobs, loading, error, activeCount, refresh }
+}
+
+/**
+ * Refresh page content when a newly observed job is already terminal.
+ *
+ * Pages already reload on active → terminal transitions.  This covers jobs
+ * that finished while the tab was hidden, or jobs enqueued elsewhere (for
+ * example by the workbench AI assistant) that are discovered only after their
+ * completion.  The first snapshot is ignored because the page content and the
+ * jobs list load in parallel on mount.
+ */
+export function useNewFinishedJobRefresh(jobs: Job[], refresh: () => void | Promise<void>): void {
+  const previousIds = useRef<Set<string> | null>(null)
+  useEffect(() => {
+    const currentIds = new Set(jobs.map((job) => job.id))
+    const old = previousIds.current
+    previousIds.current = currentIds
+    if (old === null) return
+    const hasNewTerminal = jobs.some((job) => !isActiveJob(job) && !old.has(job.id))
+    if (hasNewTerminal) void refresh()
+  }, [jobs, refresh])
 }
 
 /** 简单轮询 hook：active 为真时按 ms 调用 fn。 */

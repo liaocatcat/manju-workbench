@@ -48,6 +48,7 @@ import {
   jobErrorText,
   jobProgressLabel,
   jobStageLabel,
+  useNewFinishedJobRefresh,
   useProjectJobs,
 } from '../lib/jobs'
 import { useBatchSelection } from '../lib/useBatchSelection'
@@ -284,6 +285,13 @@ export function FinishPage(): JSX.Element {
   }, [load, loadFinish, loadDeliveries])
 
   const { jobs, activeCount, refresh: refreshJobs } = useProjectJobs(pid && !demo ? pid : null)
+  const refreshOnFinishedJob = useCallback(() => {
+    void load()
+    void loadFinish()
+    void loadDeliveries()
+    void loadMusicItems()
+  }, [load, loadFinish, loadDeliveries, loadMusicItems])
+  useNewFinishedJobRefresh(jobs, refreshOnFinishedJob)
 
   const prevActive = useRef(0)
   useEffect(() => {

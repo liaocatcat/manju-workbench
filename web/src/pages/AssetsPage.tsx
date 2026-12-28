@@ -38,7 +38,7 @@ import { getWorkflow, listWorkflows, type WorkflowBinding, type WorkflowDetail }
 import { useApp } from '../state/AppContext'
 import { useRoute, navigate } from '../lib/router'
 import { cls, fmtRelative, motionLabel, styleLabel } from '../lib/format'
-import { isActiveJob, isFailedJob, jobProgressLabel, useProjectJobs } from '../lib/jobs'
+import { isActiveJob, isFailedJob, jobProgressLabel, useNewFinishedJobRefresh, useProjectJobs } from '../lib/jobs'
 import { useBatchSelection } from '../lib/useBatchSelection'
 import { useShellScope } from '../components/AppShell'
 import { BatchBar, type BatchAction } from '../components/BatchBar'
@@ -377,6 +377,7 @@ export function AssetsPage(): JSX.Element {
   }, [focusSeg])
 
   const { jobs, activeCount, refresh: refreshJobs } = useProjectJobs(pid && !demo ? pid : null)
+  useNewFinishedJobRefresh(jobs, load)
 
   useShellScope(
     project

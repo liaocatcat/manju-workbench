@@ -49,6 +49,7 @@ import {
   jobStageLabel,
   latestJobForSegment,
   segmentRuntime,
+  useNewFinishedJobRefresh,
   useProjectJobs,
 } from '../lib/jobs'
 import { useBatchSelection } from '../lib/useBatchSelection'
@@ -216,6 +217,7 @@ export function VideoPage(): JSX.Element {
   }, [load])
 
   const { jobs, refresh: refreshJobs } = useProjectJobs(pid && !demo ? pid : null)
+  useNewFinishedJobRefresh(jobs, load)
 
   // 视频页只认 video 阶段任务；关键帧/资产任务不能把段显示成“视频生成中”。
   const rawVideoJobs = useMemo(() => jobs.filter((j) => j.stage === 'video'), [jobs])
