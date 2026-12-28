@@ -17,7 +17,7 @@
 - **平台能力**：项目/向导/导入、Combo Studio 与计划校验、剧本/提示词、资产/关键帧卡片、视频/任务队列/取消/重试/批量操作、成片/字幕/1.25×/配乐/交付、无限画布/剪辑台/字幕台/卡片、工作流、知识库、AI 助手桥接、备份/恢复/体检。
 - **DSH 插件（`dsh-manju-workbench` 0.2.0）**：60 个 `mw_*` 工具 + `manju-workbench` 运行时技能；Host-only、零依赖；默认连接 `127.0.0.1:8780`，不接触 token；AI 确认闸门与业务确认分离；默认助手模型跟随 DSH 默认。
 - **测试**：精简为 hermetic 公开测试集（约 238 项），使用临时目录、FakeComfy、中性模型 fixture；成片相关测试需 `ffmpeg`/`ffprobe` 在 PATH 或显式设置。插件提供 mock 测试（`--real` 需 8780 在线）。
-- **文档**：新增 README（含 4 张脱敏演示模式界面截图 `docs/screenshots/`）、`docs/architecture.md`、`docs/registry.md`、`docs/video-continuity.md`、`docs/batch-operations.md`、`docs/api-overview.md`、`docs/dsh-plugin.md`、`web/README.md`、`registry/README.md`、`dsh-plugin/README.md`、CONTRIBUTING、SECURITY、THIRD_PARTY_NOTICES。
+- **文档**：新增 README（含 4 张脱敏演示模式界面截图 `docs/screenshots/`、**AI 助手作用与权限重点章节**）、`docs/ai-assistant.md`、`docs/architecture.md`、`docs/registry.md`、`docs/video-continuity.md`、`docs/batch-operations.md`、`docs/api-overview.md`、`docs/dsh-plugin.md`、`web/README.md`、`registry/README.md`、`dsh-plugin/README.md`、CONTRIBUTING、SECURITY、THIRD_PARTY_NOTICES。
 - **安全/脱敏**：
   - 移除私有绝对路径、私有模型/配方/提示词规则、18+ 配方与受限模型名、真实项目/数据库/日志/截图、第三方四视图素材；
   - 18+ 分级改为通用合规闸门（`content_rating` + `adult_consent`），公开 starter 不含 18+ 配方；
