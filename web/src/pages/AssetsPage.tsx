@@ -3871,7 +3871,7 @@ export function AssetsPage(): JSX.Element {
           <div className="asset-preview">
             <div className="asset-preview__stage">
               {mediaPath(previewAsset.version.image_path, pid) ? (
-                <img src={mediaPath(previewAsset.version.image_path, pid)} alt={previewAsset.asset.name} />
+                <img src={mediaPath(previewAsset.version.image_path, pid)} alt={previewAsset.asset.name} title="双击图片可全屏查看" />
               ) : (
                 <div className="fourview-placeholder fourview-placeholder--large">
                   <Icon name="image" size={30} />
@@ -3981,7 +3981,7 @@ export function AssetsPage(): JSX.Element {
           <div className="asset-preview">
             <div className="asset-preview__stage" tabIndex={0} aria-label="关键帧大图（超出可视区域时可滚动查看）">
               {mediaPath(previewKfImage.image_path, pid) ? (
-                <img src={mediaPath(previewKfImage.image_path, pid)} alt="关键帧" />
+                <img src={mediaPath(previewKfImage.image_path, pid)} alt="关键帧" title="双击图片可全屏查看" />
               ) : (
                 <div className="fourview-placeholder fourview-placeholder--large">
                   <Icon name="image" size={30} />

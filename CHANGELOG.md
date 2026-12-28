@@ -7,6 +7,7 @@
 ### Added
 
 - **工坊内回答 `ask_user_question`**：DSH 回合中的阻塞式提问会进入工坊 AI 助手 / 悬浮助手的回答卡片（单选、多选、补充回答、跳过、推荐项预选；approval / plan-review 仅显示固定选项）。提交后回合自动继续；已回答记录保留到下一轮用户消息。新增 `POST /api/assistant/questions/answer` 与会话字段 `pending_questions`；timed/continued 提问及非工坊会话仍由 DSH 原 UI 处理。
+- **全平台图片全屏查看**：在详情/预览弹窗中双击图片可全屏打开（排除已有 lightbox、链接、按钮等自带交互的图片）；按 Esc、点击空白处或右上角关闭按钮退出。打开时锁定页面滚动并保持键盘焦点在关闭按钮。
 - 新增后端测试 `tests/test_assistant_questions.py`（3 项）和插件 mock 的阻塞提问桥接用例。
 
 ### Fixed

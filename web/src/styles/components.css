@@ -2151,6 +2151,93 @@ body.is-resizing-modal * {
   color: #fff;
 }
 
+/* --------------------------------------------------- Fullscreen image viewer */
+.image-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-lightbox) + 10);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(3, 4, 6, 0.96);
+  backdrop-filter: blur(8px);
+  cursor: zoom-out;
+  user-select: none;
+  animation: modal-in 180ms var(--ease);
+}
+.image-lightbox__img {
+  max-width: calc(100vw - 40px);
+  max-height: calc(100vh - 40px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 6px;
+  box-shadow: 0 24px 80px -20px rgba(0, 0, 0, 0.9);
+  cursor: default;
+}
+.image-lightbox__close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition: background 140ms ease, border-color 140ms ease;
+}
+.image-lightbox__close:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+.image-lightbox__close:focus-visible {
+  outline: 2px solid var(--accent-2);
+  outline-offset: 2px;
+}
+.image-lightbox__hint {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 32px);
+  padding: 5px 10px;
+  border-radius: var(--r-pill);
+  background: rgba(0, 0, 0, 0.55);
+  color: rgba(255, 255, 255, 0.78);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  text-align: center;
+  pointer-events: none;
+}
+@media (max-width: 720px) {
+  .image-lightbox {
+    padding: 10px;
+  }
+  .image-lightbox__img {
+    max-width: calc(100vw - 20px);
+    max-height: calc(100vh - 20px);
+  }
+  .image-lightbox__close {
+    top: 10px;
+    right: 10px;
+    width: 38px;
+    height: 38px;
+  }
+  .image-lightbox__hint {
+    bottom: 10px;
+    font-size: 10px;
+  }
+}
+
 .fourview-placeholder {
   display: flex;
   flex-direction: column;

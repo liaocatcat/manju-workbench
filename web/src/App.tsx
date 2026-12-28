@@ -17,6 +17,7 @@ import { EditPage } from './pages/EditPage'
 import { SubtitlePage } from './pages/SubtitlePage'
 import { AssistantPage } from './pages/AssistantPage'
 import { FloatingAssistant } from './components/FloatingAssistant'
+import { ImageLightbox } from './components/ImageLightbox'
 import { WorkflowsPage } from './pages/WorkflowsPage'
 import { KnowledgePage } from './pages/KnowledgePage'
 import { Button } from './components/ui/ui'
@@ -134,6 +135,7 @@ function RoutedApp(): JSX.Element {
       */}
       {route.segments[0] !== 'assistant' ? <FloatingAssistant route={route} /> : null}
       <ToastViewport toasts={app.toasts} onDismiss={app.dismissToast} />
+      <ImageLightbox />
     </>
   )
 }
